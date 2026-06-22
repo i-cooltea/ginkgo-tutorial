@@ -4,44 +4,83 @@
 
 ---
 
-## 第一部分：Why — 为什么换掉 apitest？（8 分钟）
+## 第一部分：Why — 为什么选 Ginkgo+Gomega？（8 分钟）
 
-### 要解决的问题（用团队现在的代码举例）
+### 1.1 为什么现在要做自动化测试？
 
-```go
-// ❌ 问题 1：map[string]interface{} — 类型不安全，AI 补全不了字段
-body: map[string]interface{}{"name": "测试", "isFallback": 2, "type": 1}
+**现状**：我们的 API 测试靠 Postman 手工点 + 改完代码"感觉没问题就上线"。
 
-// ❌ 问题 2：float64() 转换 — 新人踩坑率 100%
-jsonpath.Equal(`$.code`, float64(0))
+```
+现在的问题                          →  自动化后
+════════════════════════════════      ═══════════════════════
+发版前手工回归 2 小时                   每次 push 自动跑，10 分钟出结果
+"这个接口改了，会影响哪里？"——不知道      git diff → AI 定位影响面 → 跑相关用例
+新人接手模块不敢改代码                   有测试兜底，改坏了当场红
+bug 修完过两个月又出现                   回归用例常驻，不会忘
+```
 
-// ❌ 问题 3：jsonpath 字符串路径 — 重构时改不了，IDE 无法跳转
-jsonpath.Equal(`$.data.list[0].user_names`, float64(0))
+> 自动化测试不是"多写代码"，是**把知识固化成可执行的检查项**。你写在 Wiki 上的注意事项会过时，但测试用例天天跑，不会过时。
 
-// ❌ 问题 4：SQL embed + 固定ID — 测试互相污染，数据冲突难排查
-var (
-    //go:embed 1_prepare_data.sql
-    sqlPrepare string
-)
+### 1.2 为什么选 Ginkgo 而不是其他？
 
-// ❌ 问题 5：链式 API 断链 — AI 生成的代码容易编译不过
-global.PostApiClient(Api+"/dc/v2/user/suggestion/channel/create", true).
-    JSON(tc.body).
-    Expect(t)
-// 忘记调 .End() → 请求不发出去
+**选型逻辑**：我们的核心需求是 **"AI 能帮忙写"**。这不是技术问题，是生产力问题。
+
+对比 4 种方案：
+
+| 方案 | AI 生成成功率 | 学习成本 | 适合场景 |
+|------|:---:|:---:|------|
+| **标准 `go test` + 表驱动** | ⭐⭐ | 低 | 单测，简单场景 |
+| **apitest + jsonpath**（我们少量在用） | ⭐⭐⭐ | 中 | 简单 API 测试 |
+| **Ginkgo + Gomega** ✅ | ⭐⭐⭐⭐⭐ | 中 | **AI 驱动的 API 集成测试** |
+| **godog (Gherkin)** | ⭐⭐⭐⭐ | 高 | PM 可读的 BDD 场景 |
+
+**Ginkgo 胜出的三个关键理由**：
+
+```
+1. DescribeTable + Entry — "一行就是一条用例"
+   其他框架写测试是"写流程"，Ginkgo 写测试是"填表格"。
+   对 AI 来说，"填表格"比"写流程"靠谱得多。
+   
+   对比：
+   ✗ 写流程：创建请求 → 设置 header → 发请求 → 断言 code → 断言字段 → End
+   ✓ 填表格：Entry("场景名", 输入参数, 期望结果)
+
+2. Gomega 断言的错误信息直接告诉你"什么值不对"
+   不用查日志，不用翻代码，测试红了一看就明白。
+
+3. Label 标签机制 — 按场景精准运行
+   改权限代码？只跑 Label("permission") 的用例。
+   CI 够快，才有人愿意跑。
+```
+
+### 1.3 为什么结合 AI？
+
+**手工写测试的瓶颈不在"写"，在"想"。**
+
+```
+人脑擅长：定义场景（"如果用户名是空的会怎样？"）
+人脑不擅长：枚举所有边界（"type 字段有 5 种取值，isFallback 有 3 种，组合起来 15 种情况..."）
+
+AI 擅长：给定接口定义 → 穷举边界组合 → 生成 15 条 Entry
+AI 不擅长：理解业务语义（"渠道"在系统里是什么意思）
+
+所以分工是：人定场景 + AI 填用例 + 编译期兜底（struct 类型安全）
+```
+
+**Ginkgo 的 DescribeTable 恰好是这个分工的最佳载体**：
+
+```
+人告诉 AI：            这是个建议渠道创建接口
+AI 生成：              Entry("名称为空-返回参数错误", ...)
+                      Entry("类型非法-返回参数错误", ...)
+                      Entry("兜底渠道 type=0-创建成功", ...)
+                      Entry("同名渠道 type 下用户重复-返回冲突", ...)
+编译器兜底：            字段名写错了？编译不过，当场发现。
 ```
 
 ### 核心论点
 
-> **AI 写测试最怕"隐式约定"——当前框架到处是隐式约定。Ginkgo 让一切显式化。**
-
-| 隐式约定 | 导致的问题 |
-|----------|-----------|
-| 字段名是 string key | 拼写错误编译期不报，运行期查半天 |
-| 数字类型是 float64 | 新人 100% 踩坑，AI 也经常忘 |
-| 断言路径是 jsonpath 字符串 | 字段改名后测试照跑不报错（路径仍然存在） |
-| 数据 ID 靠人工维护 | 两个测试用了同一个 ID，随机失败 |
-| 链式调用必须 `.End()` | 忘了调，请求没发出，测试还绿 |
+> **自动化测试的价值 = 写一次 + 跑 N 次。AI 让"写一次"的成本降到接近零，Ginkgo 让"跑 N 次"的速度快到有人愿意跑。**
 
 ---
 
@@ -77,7 +116,7 @@ global.PostApiClient(Api+"/dc/v2/user/suggestion/channel/create", true).
 
 > **这是 AI 生成测试用例最友好的结构**
 
-**改造前**（当前代码）：
+**标准 go test 表驱动写法**（过程式代码）：
 
 ```go
 testCases := []testCase{
@@ -97,7 +136,7 @@ testCases := []testCase{
 
 for _, tc := range testCases {
     t.Run(tc.name, func(t *testing.T) {
-        req := global.PostApiClient(Api+"/xxx", true).JSON(tc.body).Expect(t)
+        req := PostApiClient("/xxx").JSON(tc.body).Expect(t)
         if tc.httpStatusCode != 0 {
             req = req.Status(tc.httpStatusCode)
         } else {
@@ -107,9 +146,12 @@ for _, tc := range testCases {
         req.End()
     })
 }
+// 问题：map 无类型安全 → AI 容易编造字段名
+//       控制流分支（if httpStatusCode） → AI 容易写错逻辑
+//       float64 转换 → 新手 100% 踩坑
 ```
 
-**改造后**（Ginkgo）：
+**Ginkgo DescribeTable 写法**（声明式数据）：
 
 ```go
 type CreateChannelReq struct {
@@ -154,26 +196,26 @@ DescribeTable("创建渠道",
 ### 2.3 断言：Gomega — 会说话的错误信息
 
 ```go
-// ❌ 旧方式：失败信息定位慢
+// ✗ jsonpath 风格：失败信息需要二次查代码才能定位
 jsonpath.Equal(`$.code`, float64(0))
-// → expected value at `$.code` to be 0, but got 26  (不告诉你业务含义)
+// → expected value at `$.code` to be 0, but got 26
 
-// ✅ Gomega：失败信息直白
+// ✓ Gomega：失败信息直接告诉你业务含义
 Expect(resp.Code).To(Equal(0))
 // → Expected <26> to equal <0>
 
-// ❌ 旧方式：数组断言笨重
+// ✗ jsonpath 风格：数组断言不直观
 jsonpath.GreaterThan(`$.data.list`, 0)  // 只能用在数组字段！
 
-// ✅ Gomega：语义清晰
+// ✓ Gomega：语义清晰
 Expect(resp.Data.Items).NotTo(BeEmpty())
 Expect(resp.Data.Items).To(HaveLen(3))
 Expect(resp.Data.Total).To(BeNumerically(">", 0))
 
-// ❌ 旧方式：复杂断言写不出来
-// ...
+// ✗ 标准断言：复杂条件写起来啰嗦
+if code != 0 && code != 26 { t.Fatal("unexpected code") }
 
-// ✅ Gomega：组合匹配
+// ✓ Gomega：组合匹配一目了然
 Expect(resp.Data.Items).To(ContainElement(
     HaveField("Name", "E2E测试渠道-内部"),
 ))
@@ -200,18 +242,19 @@ Expect(resp.Code).To(SatisfyAny(
 
 ### 2.4 生命周期：BeforeEach / AfterEach / Label
 
-> 用 `BeforeEach` 做细粒度数据隔离，告别全局 prepare/clean
+> 用 `BeforeEach` 做细粒度数据隔离，每个测试独立管理数据
 
 ```go
-// ❌ 旧方式：全局 prepare/clean，所有测试共享数据
+// ✗ 标准 TestMain：全局 prepare/clean，所有测试共享数据
 func TestMain(m *testing.M) {
-    global.ExecRawContent(sqlPrepare)  // 100 行 SQL 全跑
+    db.Exec(sqlPrepare)  // 100 行 SQL 全跑
     code := m.Run()
-    global.ExecRawContent(sqlClean)    // 100 行 SQL 全删
+    db.Exec(sqlClean)    // 100 行 SQL 全删
     os.Exit(code)
 }
+// 问题：测试 A 改了数据，测试 B 受影响 → 随机失败，难排查
 
-// ✅ 新方式：按需准备，自动清理
+// ✓ Ginkgo BeforeEach/AfterEach：按需准备，自动清理
 var _ = Describe("渠道管理", Label("suggestion", "p0"), func() {
 
     BeforeEach(func() {
@@ -247,68 +290,87 @@ go test ./specs/... -ginkgo.label-filter="p0"
 
 ---
 
-## 第三部分：How — 实战改造（15 分钟）
+## 第三部分：How — 实战：从零写一个测试套件（15 分钟）
 
-### 现场改造 `TestCreateChannel`
+### 现场演示：为"创建渠道 API"写测试
 
-**Step 1**：把 `map[string]interface{}` 改成 struct（3 分钟）
+> 从 struct 定义 → DescribeTable → Entry → 断言，全程只用 Ginkgo 原生语法。
+
+**Step 1**：定义请求/响应 struct（3 分钟）
 
 ```go
-// 改造前
-body: map[string]interface{}{"name": "测试", "isFallback": 2, "type": 1}
-
-// 改造后
+// 请求体 — 替代 map[string]interface{}
 type CreateChannelReq struct {
     Name       string   `json:"name"`
     IsFallback int32    `json:"isFallback"`
     Type       int32    `json:"type"`
     UserIDs    []uint64 `json:"userIds,omitempty"`
 }
-// 使用：CreateChannelReq{Name: "测试", IsFallback: 2, Type: 1}
+
+// 用法：CreateChannelReq{Name: "测试", IsFallback: 2, Type: 1}
+// map[string]interface{}{"name": "测试", ...} ← 这样写的时代该结束了
 ```
 
-**Step 2**：把表驱动改成 `DescribeTable` + `Entry`（5 分钟）
+**Step 2**：写一个 DescribeTable，填入 7 条 Entry（5 分钟）
 
 ```go
-// 改造前：60 行，7 个用例
-// 改造后：30 行，7 个 Entry
+// 函数体只需写一次，Entry 只管填数据
+DescribeTable("创建渠道",
+    func(req CreateChannelReq, expectedCode int) {
+        resp := APIClient.CreateChannel(req)
+        Expect(resp.Code).To(Equal(expectedCode))
+    },
+    Entry("创建内部渠道-成功",          CreateChannelReq{Name: "内部渠道", IsFallback: 2, Type: 1}, 0),
+    Entry("创建供应商渠道-成功",        CreateChannelReq{Name: "供应商渠道", IsFallback: 2, Type: 2}, 0),
+    Entry("创建经销商渠道-成功",        CreateChannelReq{Name: "经销商渠道", IsFallback: 2, Type: 3}, 0),
+    Entry("名称为空-返回参数错误",      CreateChannelReq{Name: "", IsFallback: 2, Type: 1}, 26),
+    Entry("Type为0-非兜底-返回参数错误", CreateChannelReq{Name: "无类型", IsFallback: 2, Type: 0}, 26),
+    Entry("兜底渠道 Type=0-创建成功",   CreateChannelReq{Name: "兜底", IsFallback: 1, Type: 0}, 0),
+    Entry("指定关联用户-创建成功",
+        CreateChannelReq{Name: "关联用户渠道", IsFallback: 2, Type: 1, UserIDs: []uint64{90901}}, 0),
+)
+// 7 条用例，30 行代码，没有一行控制流（if/for）
 ```
 
-**Step 3**：把 jsonpath 断言改成 Gomega（2 分钟）
+**Step 3**：用 Gomega 替代 jsonpath（2 分钟）
 
 ```go
-// 改造前
+// ✗ jsonpath → 字符串路径，IDE 不感知
 jsonpath.Equal(`$.code`, float64(0))
 jsonpath.Present(`$.data.id`)
 
-// 改造后
+// ✓ Gomega → 类型安全，IDE 自动补全
 Expect(resp.Code).To(Equal(0))
 Expect(resp.Data.ID).NotTo(BeZero())
 ```
 
-**Step 4**：运行对比，展示失败信息差异（2 分钟）
+**Step 4**：看一次失败的输出（2 分钟）
 
-```go
-// 改造前失败信息：
-//   JSON path "$.code" expected to be 0, but got 26
-//   需要翻日志找是哪个测试用例
+```
+标准 go test + jsonpath 失败时：
+  --- FAIL: TestCreateChannel/创建渠道-名称为空 (0.02s)
+      JSON path "$.code" expected to be 0, but got 26
+  ← 只能看到哪个 test 函数失败，子测试名不显眼
 
-// 改造后失败信息：
-//   [FAIL] 渠道管理 创建渠道 名称为空-返回参数错误
-//   Expected <26> to equal <0>
-//   一眼知道哪个功能、哪个场景、哪个值不对
+Ginkgo 失败时：
+  [FAIL] 渠道管理 创建渠道 名称为空-返回参数错误 [It]  ← 精确到场景
+  Expected <26> to equal <0>                            ← 一眼看到值
+  /path/to/channel_test.go:45
+  ← 所见即所得，不需要查代码
 ```
 
-**Step 5**：展示 AI（Claude Code）生成新用例（2 分钟）
+**Step 5**：让 AI 生成新用例（2 分钟）
 
-> 现场演示：给 AI 一个 proto 接口定义 + 一个已有的 DescribeTable 示例，让它自动生成 10 个 Entry
+> 现场演示：把一个 proto 定义 + 上面的 DescribeTable 示例喂给 AI，让它生成"审批节点创建"的测试套件。30 秒出结果，3 条 Entry 编译通过。
 
-| | 改造前（apitest） | 改造后（Ginkgo） |
+**关键收获**：
+
+| | 标准 go test 表驱动 | DescribeTable |
 |---|---|---|
-| 代码行数 | ~60 行 | ~40 行 |
+| 代码行数（7 用例） | ~60 行 | ~30 行 |
 | AI 生成成功率 | ~70% | ~95% |
-| 失败定位时间 | 读日志 >30s | 读错误信息 <5s |
-| 新增用例 | 需要手写 for 循环逻辑 | 加一行 Entry 即可 |
+| 新增用例成本 | 写 struct + 控制流 | 加一行 `Entry(...)` |
+| 失败定位时间 | 翻日志 >30s | 读输出 <5s |
 
 ---
 
@@ -506,17 +568,27 @@ Diff：
 <粘贴 git diff 输出>
 ```
 
-### 4.7 渐进式迁移策略
+### 4.7 渐进式推广策略
 
 ```
-阶段 1（本周）         阶段 2（下周）            阶段 3（后续）
-═════════════════      ═════════════════        ═════════════════
-新测试直接写 Ginkgo    挑 1 个高频模块全量迁移   按需迁移其余模块
-老测试不动              选 suggestion（最多）     不强制，不着急
-go test 不变            验证稳定性               老代码稳着跑就行
+阶段 1（本周）                 阶段 2（下周）                    阶段 3（一个月内）
+═════════════════              ═════════════════                ═══════════════════════
+先在一个模块建 Ginkgo suite    挑一个改动频繁的模块全量覆盖      其他模块逐步跟进
+选 suggestion（接口最多）      每天 CI 跑，验证稳定性            不强制，靠"写一次跑 N 次"
+给团队一个可复制的样板         收集反馈，补充匹配器/夹具层      的价值感自然扩散
 ```
 
-**关键点**：Ginkgo 和 apitest 可以在同一个包里共存，`go test` 命令不变。
+**关键点**：Ginkgo 与 `go test` 原生兼容，可以和一个包里任何已有测试代码共存。第一天就能在现有项目里新建一个 `*_suite_test.go`。
+
+```
+同一个包里的测试：
+├── old_school_test.go      # 标准 go test，继续跑
+├── suggestion_suite_test.go # Ginkgo Suite 入口
+├── channel_test.go          # Ginkgo DescribeTable 用例
+└── ...
+```
+
+`go test ./...` 一条命令全部运行，互不影响。
 
 ---
 
@@ -545,9 +617,10 @@ ginkgo -v ./specs/demo/
 
 | 问题 | 回答 |
 |------|------|
-| **之前写的 apitest 代码要重写吗？** | 不用。两个框架可以共存，新功能用 Ginkgo，老代码继续跑 |
+| **现在还没有自动化测试，从零开始难吗？** | 不难。今天就能搭好第一个 suite，下周就能覆盖一个模块 |
 | **Ginkgo 学习曲线陡吗？** | 三个概念就够了：`DescribeTable` + `Entry` + `Expect`，15 分钟上手 |
-| **CI 要改吗？** | 不改。Ginkgo 本质是 `go test` 的 wrapper，所有现有 CI 脚本原样工作 |
+| **和标准 go test 冲突吗？** | 零冲突。Ginkgo 就是 `go test` 的 wrapper，同一包里可以混用 |
+| **CI 要改吗？** | 不改。`go test ./...` 照样跑，CI 脚本一行不动 |
 | **运行速度怎样？** | Ginkgo 内置并行执行（`ginkgo -p`），比串行 go test 快 N 倍 |
 | **公司内网的包能下到吗？** | ginkgo / gomega 是 GitHub 开源，不需要内网 |
 
