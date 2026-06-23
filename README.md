@@ -17,11 +17,15 @@
 └── 1.2 为什么选 Ginkgo 而不是其他？
     └── 1.3 为什么结合 AI？
 
-第二部分：What — Ginkgo+Gomega 核心三件套（15 分钟）
-├── 2.1 结构：Describe / Context / It
+第二部分：What — Ginkgo 核心骨架 + 三件套（15 分钟）
+├── 2.1 核心骨架：三种块与嵌套执行顺序 ⭐
+│   ├── 容器块 Describe / Context
+│   ├── 主体块 It
+│   ├── 钩子块 BeforeEach / JustBeforeEach / AfterEach
+│   └── 📌 嵌套执行规则 & BeforeEach 变量初始化
 ├── 2.2 数据驱动：DescribeTable + Entry ⭐
 ├── 2.3 断言：Gomega — 会说话的错误信息
-└── 2.4 生命周期：BeforeEach / AfterEach / Label
+└── 2.4 标签机制：Label — 按需运行，不陪跑
 
 第三部分：How — 实战：从零写测试套件（15 分钟） 🔥
 ├── Step 1：定义请求/响应 struct
@@ -82,13 +86,13 @@
 
 **破局**
 
-| 痛点 | Ginkgo + Gomega 怎么破 |
-|------|------------------------|
-| 重构引起蝴蝶效应 | 全量自动化回归，改一行跑全量，5 分钟扼杀连锁反应 |
-| 前置基建繁重 | 造数据的逻辑写成 fixture 代码，BeforeEach 每次自动执行，人手只做一次 |
-| 提测盲区漏测死局 | AI + DescribeTable 穷举边界，生成人脑容易漏的用例 |
-| 冒烟测试耗时 1h+ | 用例文档直接翻译成 `Entry(...)`，1 小时变 30 秒，每次发版自动跑 |
-| 周五晚上加班回归 | CI 定时跑全量，截图换成 JUnit 报告，周五 6 点准时下班 |
+| 痛点 | Ginkgo + Gomega 怎么破                          |
+|------|----------------------------------------------|
+| 重构引起蝴蝶效应 | 全量自动化回归，改一行跑全量，5 分钟扼杀连锁反应                    |
+| 前置基建繁重 | 造数据的逻辑写成 可以重复调用的代码，BeforeEach 每次自动执行，人手只做一次 |
+| 提测盲区漏测死局 | AI + DescribeTable 穷举边界，生成人脑容易漏的用例           |
+| 冒烟测试耗时 1h+ | 用例文档直接翻译成 `Entry(...)`，1 小时变 30 秒，每次发版自动跑    |
+| 周五晚上加班回归 | CI 定时跑全量，截图换成 JUnit 报告，周五 6 点准时下班            |
 
 ### 1.2 为什么选 Ginkgo 而不是其他？
 
@@ -170,34 +174,110 @@
 
 ---
 
-## 第二部分：What — Ginkgo+Gomega 核心三件套（15 分钟）
+## 第二部分：What — Ginkgo 核心骨架 + 三件套（15 分钟）
 
-### 2.1 结构：Describe / Context / It — BDD 三板斧
+### 2.1 核心骨架：三种块（Blocks）与执行顺序
 
-> 把 `feature-point-list.md` 的测试点直接映射为代码结构
+> **这是理解 Ginkgo 最重要的概念——搞懂这三种块，其他都是语法糖。**
 
-| 测试点清单（Markdown） | Ginkgo 代码 |
-|---|---|
-| `## 一、渠道管理` | `Describe("渠道管理", func() {` |
-| `1.1 创建渠道` | `Context("创建渠道", func() {` |
-| `1.1.1 创建内部渠道 ✅` | `It("创建内部渠道-成功", func() { })` |
-| `1.1.2 创建供应商渠道 ✅` | `It("创建供应商渠道-成功", func() { })` |
-| `1.1.3 名称为空-报错 ✅` | `It("名称为空-返回参数错误", func() { })` |
+#### 三类块速览
 
-**关键规则**（一分钟记住）：
+| 类型 | 关键字 | 作用 | 执行次数 |
+|------|--------|------|:--------:|
+| **容器块** `Container` | `Describe` / `Context` | 组织代码结构，嵌套定义作用域 | 1 次（注册阶段） |
+| **主体块** `Subject` | `It` | 一条最小测试用例 | 每条 `It` 执行 1 次 |
+| **钩子块** `Hook` | `BeforeEach` / `JustBeforeEach` / `AfterEach` | 测试前后自动执行 | 每个 `It` 前/后各执行 1 次 |
 
-| 关键字 | 用途 | 类比 |
-|--------|------|------|
-| `Describe` | 大功能模块 | 测试点清单里的 "## 一、xxx" |
-| `Context` / `When` | 子功能/前置条件 | 测试点清单里的 "1.1 xxx" |
-| `It` | 一条测试用例 | 测试点清单里的一行 `✅` |
-| `Label` | 标签（可运行子集） | 优先级/模块分类 |
+#### 容器块：Describe / Context
 
-> **BDD 背景**（仅供了解，演讲不展开）：
-> Describe 对应一个 feature（功能模块），Context/When 对应 given/when 前置条件，
-> It 对应一条 should 验收标准。Ginkgo 沿用了 BDD 的命名习惯，但用法和标准 go test 完全兼容，
-> 不强制引入 Given/Then 关键字，也不需要 Gherkin 语法文件。
-> 核心思想就是用嵌套结构把"测试用例"组织成"业务文档"——跑完测试就等于验证了需求。
+- **`Describe`** — 描述"一个功能模块"，通常对应 API 或业务对象
+- **`Context`** — 描述"在某种条件下"，对应具体场景/前置状态
+
+```go
+Describe("渠道管理", func() {             // 一、渠道管理
+    Context("创建渠道", func() {           // 1.1 创建渠道
+        Context("参数校验", func() {       // 1.1.1 参数校验
+            It("名称为空-返回参数错误", func() { ... })
+        })
+        Context("业务逻辑", func() {       // 1.1.2 业务逻辑
+            It("内部渠道-创建成功", func() { ... })
+        })
+    })
+})
+```
+
+#### 主体块：It
+
+`It("一句话描述预期行为", func() { ... })` —— 每条 `It` 就是一条可独立执行的测试用例。`It` 中只放**验证逻辑**，不负责准备数据或清理。
+
+#### 钩子块：BeforeEach / JustBeforeEach / AfterEach ⭐
+
+| 钩子 | 执行时机 | 典型用途 |
+|------|----------|----------|
+| `BeforeEach` | 每个 `It` **之前**执行 | 准备测试数据、初始化变量 |
+| `JustBeforeEach` | `BeforeEach` **之后**、`It` **之前**执行 | 执行被测试的动作（统一调用 API） |
+| `AfterEach` | 每个 `It` **之后**执行 | 清理数据、重置状态 |
+
+#### 📌 嵌套执行顺序（演讲重点）
+
+```go
+Describe("外层模块", func() {
+    BeforeEach(func() { fmt.Print("A0 ") })       // ┐
+
+    Context("内层 A", func() {
+        BeforeEach(func() { fmt.Print("A1 ") })   // │ 先执行外层 BeforeEach
+        JustBeforeEach(func() { fmt.Print("A2 ") }) // │ 再执行内层 BeforeEach
+        AfterEach(func() { fmt.Print("A3 ") })    // │ 再执行 JustBeforeEach
+        It("测试 A", func() { fmt.Print("It ") }) // │ → 然后执行 It
+        AfterEach(func() { fmt.Print("A4 ") })    // │ 最后执行 AfterEach（由内向外）
+    })                                            // ┘
+
+    Context("内层 B", func() {
+        // 对 内层 B 也重复相同的嵌套执行顺序
+    })
+})
+// 输出：A0 A1 A2 It A4 A3（AfterEach 由内向外）
+```
+
+**嵌套核心规则（一句话记住）：**
+
+> **BeforeEach 由外向内依次执行，AfterEach 由内向外逆序执行。**
+> 外层负责"大环境"，内层负责"小细节"——数据隔离天然成立，测试互不干扰。
+
+#### 💡 为什么推荐在 `BeforeEach` 中初始化变量？
+
+**不推荐的做法**——包级变量污染：
+
+```go
+var channelID uint64 // ← 包级变量，所有测试共享
+var _ = Describe("渠道管理", func() {
+    BeforeEach(func() {
+        channelID = createChannel() // 覆盖赋值
+    })
+    It("测试 A", func() { ... channelID ... })
+    It("测试 B", func() { ... channelID ... })
+})
+// 并发运行时：测试 A 读到 B 的数据 → 随机失败
+```
+
+**推荐做法**——`BeforeEach` 内声明变量：
+
+```go
+var _ = Describe("渠道管理", func() {
+    var channelID uint64 // ← 声明在 Describe 作用域内，每个 It 独立副本
+
+    BeforeEach(func() {
+        channelID = createChannel()
+    })
+
+    It("测试 A", func() { ... channelID ... })
+    It("测试 B", func() { ... channelID ... })
+})
+// 每个 It 运行前 BeforeEach 重新赋值
+// 并发安全，互不干扰
+```
+
+**关键原则**：`BeforeEach` 中只赋值不声明（反着来也行，但保持一致），确保每个 `It` 运行前拿到的是**全新的数据副本**。
 
 ### 2.2 数据驱动：DescribeTable + Entry
 
@@ -327,53 +407,45 @@ Expect(resp.Code).To(SatisfyAny(
 | `Succeed()` | err == nil | `Expect(err).To(Succeed())` |
 | `HaveOccurred()` | err != nil | `Expect(err).To(HaveOccurred())` |
 
-### 2.4 生命周期：BeforeEach / AfterEach / Label
+### 2.4 标签机制：Label — 按需运行，不陪跑
 
-> 用 `BeforeEach` 做细粒度数据隔离，每个测试独立管理数据
+> Label 是 Ginkgo 的"测试分类器"——给每条用例贴标签，按标签精准运行。
 
 ```go
-// ✗ 标准 TestMain：全局 prepare/clean，所有测试共享数据
-func TestMain(m *testing.M) {
-    db.Exec(sqlPrepare)  // 100 行 SQL 全跑
-    code := m.Run()
-    db.Exec(sqlClean)    // 100 行 SQL 全删
-    os.Exit(code)
-}
-// 问题：测试 A 改了数据，测试 B 受影响 → 随机失败，难排查
-
-// ✓ Ginkgo BeforeEach/AfterEach：按需准备，自动清理
 var _ = Describe("渠道管理", Label("suggestion", "p0"), func() {
-
-    BeforeEach(func() {
-        // 每个测试前：只准备本测试需要的数据
-        db.Exec(`INSERT INTO channel (id, name, type) VALUES (90001, '测试渠道', 1)`)
-    })
-
-    AfterEach(func() {
-        // 每个测试后：自动清理，不留痕迹
-        db.Exec(`DELETE FROM channel WHERE id = 90001`)
-    })
-
-    It("获取已存在的渠道详情", func() { ... })
-    It("获取不存在的渠道-返回30", func() { ... })
+    It("获取渠道详情", Label("smoke"), func() { ... })
+    It("获取不存在的渠道", Label("error-path"), func() { ... })
 })
 ```
 
-**Label 标签过滤** — 按场景运行：
+**常用场景**：
 
 ```bash
-# 只跑 P0 用例
-ginkgo --label-filter="p0" ./specs/...
+# 只跑冒烟用例（提测前快速验证）
+ginkgo --label-filter="smoke" ./specs/...
 
-# 只跑数据权限相关
-ginkgo --label-filter="data-permission" ./specs/...
+# 只跑 P0 用例（CI 门禁）
+ginkgo --label-filter="p0" --fail-fast ./specs/...
 
-# 跑 P0 且 suggestion 模块，排除 flaky
-ginkgo --label-filter="p0 && suggestion && !flaky" ./specs/...
+# 跑某个模块的 error-path（调试用）
+ginkgo --label-filter="suggestion && error-path" ./specs/...
+
+# 排除 flaky 测试
+ginkgo --label-filter="!flaky" ./specs/...
 
 # CI 中使用 go test（兼容）
 go test ./specs/... -ginkgo.label-filter="p0"
 ```
+
+**Label 使用建议**：
+
+| 标签 | 用途 | 运行频率 |
+|------|------|:--------:|
+| `p0` / `p1` / `p2` | 用例优先级 | CI 门禁跑 p0，全量跑全部 |
+| `smoke` | 冒烟用例 | 每次提测前 |
+| `regression` | 回归用例 | 发版前全量 |
+| `flaky` | 不稳定用例 | 单独重试，不阻塞 CI |
+| `module-xxx` | 按模块分类 | 改某模块代码时只跑该模块 |
 
 ---
 
@@ -649,11 +721,11 @@ Diff：
 
 ### 4.7 渐进式推广策略
 
-| 阶段 1（本周） | 阶段 2（下周） | 阶段 3（一个月内） |
-|---|---|---|
-| 先在一个模块建 Ginkgo suite | 挑一个改动频繁的模块全量覆盖 | 其他模块逐步跟进 |
-| 选 suggestion（接口最多） | 每天 CI 跑，验证稳定性 | 不强制，靠"写一次跑 N 次"的价值感自然扩散 |
-| 给团队一个可复制的样板 | 收集反馈，补充匹配器/夹具层 | — |
+| 阶段 1（本周）             | 阶段 2（下周）          | 阶段 3（一个月内） |
+|----------------------|-------------------|---|
+| 先在一个模块建 Ginkgo suite | 挑一个改动频繁的模块全量覆盖    | 其他模块逐步跟进 |
+| 寻找稳定的模块中引入这个工具       | 每天 CI 跑，验证稳定性     | 不强制，靠"写一次跑 N 次"的价值感自然扩散 |
+| 给团队一个可复制的样板          | 收集反馈，补充匹配器/测试基础数据 | — |
 
 **关键点**：Ginkgo 与 `go test` 原生兼容，可以和一个包里任何已有测试代码共存。第一天就能在现有项目里新建一个 `*_suite_test.go`。
 
@@ -680,7 +752,6 @@ Diff：
 | **和标准 go test 冲突吗？** | 零冲突。Ginkgo 就是 `go test` 的 wrapper，同一包里可以混用 |
 | **CI 要改吗？** | 不改。`go test ./...` 照样跑，CI 脚本一行不动 |
 | **运行速度怎样？** | Ginkgo 内置并行执行（`ginkgo -p`），比串行 go test 快 N 倍 |
-| **公司内网的包能下到吗？** | ginkgo / gomega 是 GitHub 开源，不需要内网 |
 
 ---
 
