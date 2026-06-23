@@ -39,8 +39,7 @@
 ├── 4.6 AI Prompt 模板
 └── 4.7 渐进式推广策略
 
-第五部分：Q&A + 现场动手（10 分钟）
-├── 动手环节：搭一个 Ginkgo Suite
+第五部分：Q&A（10 分钟）
 ├── 常见问题预答
 └── 附录：预习材料 / 参考资料
 ```
@@ -644,26 +643,7 @@ Diff：
 
 ---
 
-## 第五部分：Q&A + 现场动手（10 分钟）
-
-### 动手环节：搭一个 Ginkgo Suite
-
-```bash
-# 安装 Ginkgo CLI
-go install github.com/onsi/ginkgo/v2/ginkgo@latest
-
-# 初始化一个测试套件
-mkdir -p specs/demo
-cd specs/demo
-ginkgo bootstrap   # 生成 demo_suite_test.go
-ginkgo generate demo    # 生成 demo_test.go
-
-# 写第一条测试
-# 编辑 demo_test.go → 粘贴一个 DescribeTable
-
-# 运行
-ginkgo -v ./specs/demo/
-```
+## 第五部分：Q&A（10 分钟）
 
 ### 常见问题预答
 
