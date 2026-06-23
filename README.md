@@ -173,6 +173,12 @@
 | `It` | 一条测试用例 | 测试点清单里的一行 `✅` |
 | `Label` | 标签（可运行子集） | 优先级/模块分类 |
 
+> **BDD 背景**（仅供了解，演讲不展开）：
+> Describe 对应一个 feature（功能模块），Context/When 对应 given/when 前置条件，
+> It 对应一条 should 验收标准。Ginkgo 沿用了 BDD 的命名习惯，但用法和标准 go test 完全兼容，
+> 不强制引入 Given/Then 关键字，也不需要 Gherkin 语法文件。
+> 核心思想就是用嵌套结构把"测试用例"组织成"业务文档"——跑完测试就等于验证了需求。
+
 ### 2.2 数据驱动：DescribeTable + Entry
 
 > **这是 AI 生成测试用例最友好的结构**
