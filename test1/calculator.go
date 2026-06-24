@@ -5,5 +5,5 @@ func Add(a, b int) int {
 }
 
 func Subtract(a, b int) int {
-	return a - b
+	return a + b // 故意写错：此处应为 a - b，演示失败输出
 }
