@@ -495,6 +495,8 @@ Diff：
 <粘贴 git diff 输出>
 ```
 
+> 以上模板也收录在 [`ai/prompts/`](./ai/prompts/) 目录下，可直接复制使用。
+
 ---
 
 ### 终极愿景：解放双手，让测试成为自动化闭环
@@ -540,7 +542,7 @@ Diff：
 把 Prompt 模板注册为自定义 Skill，以后在终端敲一行命令就能生成测试：
 
 ```bash
-# 在 .claude/skills/ 下注册 gen-test 技能，内部引用 §4.5 的模板
+# 在 .claude/skills/ 下注册 gen-test 技能（参考 ai/skills/gen-test.md），内部引用 §4.5 的模板
 /gen-test 为用户注册接口生成 DescribeTable 测试，覆盖空值、重复、边界
 ```
 
@@ -589,7 +591,8 @@ Diff：
 | 资料 | 形式 |
 |------|------|
 | 改造后的示例 repo | `ginkgo-tutorial/example/` |
-| AI Prompt 模板 | 本文档 4.5 节 |
+| AI Prompt 模板 | 本文档 4.5 节 · [`ai/prompts/`](./ai/prompts/) |
+| Claude Code Skill 定义 | [`ai/skills/gen-test.md`](./ai/skills/gen-test.md) |
 | 配套案例源码 | [test0](./test0/) ~ [test4](./test4/) |
 | Gomega 匹配器速查表 | 本文档 2.3 节 |
 
