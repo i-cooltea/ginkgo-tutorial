@@ -7,7 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-func TestDiscount(t *testing.T) {
+func TestTempStore(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Discount Suite")
+	RunSpecs(t, "TempStore Suite")
 }
