@@ -51,7 +51,7 @@
 
 > 📘 **演讲者备注**：常见问题预答、时长分配等内容已移至 [SPEAKER_NOTES.md](./SPEAKER_NOTES.md)，仅供演讲者参考。
 
-## 第一部分：Why — 为什么要测 ?（8 分钟）
+## 第一部分：Why — 为什么要测试 & 为何引入这个框架 ?（8 分钟）
 
 ### 1.1 为什么现在要做自动化测试？
 
@@ -187,6 +187,8 @@ var _ = Describe("渠道管理", func() {                              // ① De
 > **执行顺序**：`BeforeEach` 外层 → 内层 → `It` → `AfterEach` 内层 → 外层。外层搭环境，内层补细节。<br>
 > **变量声明位置**：声明在 `Describe` 内、`BeforeEach` 中赋值，确保每个 `It` 拿到的数据互不干扰。
 
+📎 **配套案例**：[test0 — 四类块骨架](./test0/) · [test4 — AfterEach 资源清理](./test4/)
+
 ### 2.2 数据驱动：DescribeTable + Entry
 
 > **用"填表格"替代"写流程"，场景一目了然**
@@ -229,6 +231,8 @@ DescribeTable("创建渠道",
 
 > **核心价值**：写测试不是"写代码"，而是"定义场景"。新增场景就是加一行 `Entry(...)`，不改控制流，不改断言逻辑。
 
+📎 **配套案例**：[test1 — DescribeTable 数据驱动 + Label 标签](./test1/)（含故意错误，可演示失败输出）
+
 ### 2.3 断言：Gomega — 会说话的错误信息
 
 > 断言是测试的"判官"——Gomega 的判官开口说人话。
@@ -269,6 +273,8 @@ Expect(resp.Data.Items).To(ContainElement(
 | `HaveField(f, m)` | 字段匹配 | `Expect(item).To(HaveField("Name", "xxx"))` |
 | `BeNumerically(op, v)` | 数值比较 | `Expect(total).To(BeNumerically(">", 0))` |
 
+📎 **配套案例**：[test2 — Context 嵌套 + 嵌套钩子](./test2/)（演示内层 BeforeEach + ContainElement 匹配器）
+
 ### 2.4 标签机制：Label — 按需运行，不陪跑
 
 > Label 是 Ginkgo 的"测试分类器"——给每条用例贴标签，按标签精准运行。
@@ -308,6 +314,8 @@ go test ./specs/... -ginkgo.label-filter="p0"
 | `regression` | 回归用例 | 发版前全量 |
 | `flaky` | 不稳定用例 | 单独重试，不阻塞 CI |
 | `module-xxx` | 按模块分类 | 改某模块代码时只跑该模块 |
+
+📎 **配套案例**：[test1 — Label 标签标记](./test1/) · [test3 — Eventually 异步等待](./test3/)
 
 ---
 
@@ -385,6 +393,18 @@ Expected <26> to equal <0>
 | **每行 Entry 就是一条业务场景** | 新增用例=加一行，不改任何逻辑。失败时精确告诉你哪个场景出问题。 |
 | **struct 约束输入** | 字段名、类型由编译器兜底，不会出现"运行时字段名拼错了"这种事。 |
 | **纯数据无控制流** | AI 只需要填数据，不需要写 if/for 逻辑，生成成功率天然高。 |
+
+### 🧪 动手试试
+
+看完上面的演示，可以直接跑仓库里的配套案例：
+
+| 案例 | 概念 | 命令 |
+|------|------|------|
+| [test0](./test0/) | 四类块骨架（Describe + Context + BeforeEach + It） | `ginkgo -v ./test0/` |
+| [test1](./test1/) | DescribeTable 数据驱动 + Label 标签（含故意错误） | `ginkgo -v ./test1/` |
+| [test2](./test2/) | Context 嵌套 + 内层 BeforeEach + ContainElement | `ginkgo -v ./test2/` |
+| [test3](./test3/) | Eventually 异步等待 | `ginkgo -v ./test3/` |
+| [test4](./test4/) | AfterEach 资源清理（临时文件） | `ginkgo -v ./test4/` |
 
 ---
 
@@ -620,7 +640,17 @@ go get github.com/onsi/ginkgo/v2/ginkgo
 go get github.com/onsi/gomega
 ```
 
-### D. 实用链接汇总
+### D. 配套案例索引
+
+| 目录 | 核心概念 | 文档章节 | 运行命令 |
+|------|---------|---------|---------|
+| [test0](./test0/) | 四类块骨架：Describe + Context + BeforeEach + It | §2.1 | `ginkgo -v ./test0/` |
+| [test1](./test1/) | DescribeTable 数据驱动 + Label 标签（含故意错误） | §2.2 / §2.4 | `ginkgo -v ./test1/` |
+| [test2](./test2/) | Context 嵌套 + 内层 BeforeEach + ContainElement | §2.1 嵌套 / §2.3 | `ginkgo -v ./test2/` |
+| [test3](./test3/) | Eventually 异步等待 | §2.4 附录 | `ginkgo -v ./test3/` |
+| [test4](./test4/) | AfterEach 资源清理（临时文件） | §2.1 钩子块 | `ginkgo -v ./test4/` |
+
+### E. 实用链接汇总
 
 | 资源 | 链接 |
 |------|------|
