@@ -176,108 +176,45 @@
 
 ## 第二部分：What — Ginkgo 核心骨架 + 三件套（15 分钟）
 
-### 2.1 核心骨架：三种块（Blocks）与执行顺序
+### 2.1 一个案例看懂核心骨架
 
-> **这是理解 Ginkgo 最重要的概念——搞懂这三种块，其他都是语法糖。**
-
-#### 三类块速览
-
-| 类型 | 关键字 | 作用 | 执行次数 |
-|------|--------|------|:--------:|
-| **容器块** `Container` | `Describe` / `Context` | 组织代码结构，嵌套定义作用域 | 1 次（注册阶段） |
-| **主体块** `Subject` | `It` | 一条最小测试用例 | 每条 `It` 执行 1 次 |
-| **钩子块** `Hook` | `BeforeEach` / `JustBeforeEach` / `AfterEach` | 测试前后自动执行 | 每个 `It` 前/后各执行 1 次 |
-
-#### 容器块：Describe / Context
-
-- **`Describe`** — 描述"一个功能模块"，通常对应 API 或业务对象
-- **`Context`** — 描述"在某种条件下"，对应具体场景/前置状态
+> 先看一个完整测试，再拆解三块结构。看完这个例子，Ginkgo 怎么组织测试你就懂了。
 
 ```go
-Describe("渠道管理", func() {             // 一、渠道管理
-    Context("创建渠道", func() {           // 1.1 创建渠道
-        Context("参数校验", func() {       // 1.1.1 参数校验
-            It("名称为空-返回参数错误", func() { ... })
-        })
-        Context("业务逻辑", func() {       // 1.1.2 业务逻辑
-            It("内部渠道-创建成功", func() { ... })
-        })
+var _ = Describe("渠道管理", func() {                              // ① 容器块：描述功能模块
+
+    var channelID uint64                                           // ② 变量：声明在 Describe 内，每条 It 独立
+
+    BeforeEach(func() {                                            // ③ 钩子块：每个 It 执行前自动运行
+        channelID = createChannel()                                //    准备数据、初始化变量
+    })
+
+    AfterEach(func() {                                             // ④ 钩子块：每个 It 执行后自动清理
+        deleteChannel(channelID)
+    })
+
+    It("名称为空-返回参数错误", func() {                            // ⑤ 主体块：一条最小测试用例
+        resp := CreateChannel(CreateChannelReq{Name: ""})
+        Expect(resp.Code).To(Equal(26))                            //    放验证逻辑，不负责准备数据
+    })
+
+    It("创建内部渠道-成功", func() {
+        resp := CreateChannel(CreateChannelReq{Name: "内部渠道"})
+        Expect(resp.Code).To(Equal(0))
     })
 })
 ```
 
-#### 主体块：It
+**三句话记住核心骨架**：
 
-`It("一句话描述预期行为", func() { ... })` —— 每条 `It` 就是一条可独立执行的测试用例。`It` 中只放**验证逻辑**，不负责准备数据或清理。
+| 块 | 是什么 | 一句话 |
+|------|--------|--------|
+| `Describe` / `Context` | 容器块 | 描述"测什么"——组织代码结构，嵌套定义 |
+| `It` | 主体块 | 定义"测什么"——一条用例，只放断言 |
+| `BeforeEach` / `AfterEach` | 钩子块 | 定义"准备/清理什么"——每个 It 前后自动执行 |
 
-#### 钩子块：BeforeEach / JustBeforeEach / AfterEach ⭐
-
-| 钩子 | 执行时机 | 典型用途 |
-|------|----------|----------|
-| `BeforeEach` | 每个 `It` **之前**执行 | 准备测试数据、初始化变量 |
-| `JustBeforeEach` | `BeforeEach` **之后**、`It` **之前**执行 | 执行被测试的动作（统一调用 API） |
-| `AfterEach` | 每个 `It` **之后**执行 | 清理数据、重置状态 |
-
-#### 📌 嵌套执行顺序（演讲重点）
-
-```go
-Describe("外层模块", func() {
-    BeforeEach(func() { fmt.Print("A0 ") })       // ┐
-
-    Context("内层 A", func() {
-        BeforeEach(func() { fmt.Print("A1 ") })   // │ 先执行外层 BeforeEach
-        JustBeforeEach(func() { fmt.Print("A2 ") }) // │ 再执行内层 BeforeEach
-        AfterEach(func() { fmt.Print("A3 ") })    // │ 再执行 JustBeforeEach
-        It("测试 A", func() { fmt.Print("It ") }) // │ → 然后执行 It
-        AfterEach(func() { fmt.Print("A4 ") })    // │ 最后执行 AfterEach（由内向外）
-    })                                            // ┘
-
-    Context("内层 B", func() {
-        // 对 内层 B 也重复相同的嵌套执行顺序
-    })
-})
-// 输出：A0 A1 A2 It A4 A3（AfterEach 由内向外）
-```
-
-**嵌套核心规则（一句话记住）：**
-
-> **BeforeEach 由外向内依次执行，AfterEach 由内向外逆序执行。**
-> 外层负责"大环境"，内层负责"小细节"——数据隔离天然成立，测试互不干扰。
-
-#### 💡 为什么推荐在 `BeforeEach` 中初始化变量？
-
-**不推荐的做法**——包级变量污染：
-
-```go
-var channelID uint64 // ← 包级变量，所有测试共享
-var _ = Describe("渠道管理", func() {
-    BeforeEach(func() {
-        channelID = createChannel() // 覆盖赋值
-    })
-    It("测试 A", func() { ... channelID ... })
-    It("测试 B", func() { ... channelID ... })
-})
-// 并发运行时：测试 A 读到 B 的数据 → 随机失败
-```
-
-**推荐做法**——`BeforeEach` 内声明变量：
-
-```go
-var _ = Describe("渠道管理", func() {
-    var channelID uint64 // ← 声明在 Describe 作用域内，每个 It 独立副本
-
-    BeforeEach(func() {
-        channelID = createChannel()
-    })
-
-    It("测试 A", func() { ... channelID ... })
-    It("测试 B", func() { ... channelID ... })
-})
-// 每个 It 运行前 BeforeEach 重新赋值
-// 并发安全，互不干扰
-```
-
-**关键原则**：`BeforeEach` 中只赋值不声明（反着来也行，但保持一致），确保每个 `It` 运行前拿到的是**全新的数据副本**。
+> **执行顺序**：`BeforeEach` 外层 → 内层 → `It` → `AfterEach` 内层 → 外层。外层搭环境，内层补细节。<br>
+> **变量声明位置**：声明在 `Describe` 内、`BeforeEach` 中赋值，确保每个 `It` 拿到的数据互不干扰。
 
 ### 2.2 数据驱动：DescribeTable + Entry
 
