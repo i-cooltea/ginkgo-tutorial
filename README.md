@@ -722,5 +722,15 @@ go get github.com/onsi/gomega
 | What — 核心概念 | 15 min | ███████░░░░░░░░░░░░ |
 | How — 现场改造（最干货） | 15 min | ███████░░░░░░░░░░░░ |
 | Production — 落地 | 12 min | ██████░░░░░░░░░░░░ |
-| Q&A + 动手 | 10 min | █████░░░░░░░░░░░░░ |
+| Q&A | 10 min | █████░░░░░░░░░░░░░ |
 | **总时长** | **60 min** | |
+
+### E. 实用链接汇总
+
+| 资源 | 链接 |
+|------|------|
+| Ginkgo 官方文档 | [onsi.github.io/ginkgo](https://onsi.github.io/ginkgo) |
+| Gomega 官方文档 | [onsi.github.io/gomega](https://onsi.github.io/gomega) |
+| Ginkgo JetBrains 插件 | [plugins.jetbrains.com/plugin/17554](https://plugins.jetbrains.com/plugin/17554-ginkgo/versions/stable) |
+| Ginkgo GitHub | [github.com/onsi/ginkgo](https://github.com/onsi/ginkgo) |
+| Gomega GitHub | [github.com/onsi/gomega](https://github.com/onsi/gomega) |
