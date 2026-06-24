@@ -1,6 +1,7 @@
 # 插图生成提示词
 
 > 以下提示词可用于 Midjourney / DALL-E / Stable Diffusion 等 AI 图像生成工具。
+> 使用中文提示词以确保图片中的文字标签显示为中文。
 > 生成后保存为对应文件名，放到 `images/` 目录下即可。
 > 风格建议：简洁扁平风（flat illustration），适合技术文档排版。
 
@@ -14,7 +15,7 @@
 **Prompt**：
 
 ```
-A developer sitting at a desk with a panicked expression, surrounded by scattered Postman screenshots, a clock showing late night, and tangled lines connecting code changes to a broken server. Flat illustration style, clean lines, blue-gray color palette, suitable for a technical presentation. --ar 16:9
+扁平插画风格，一位程序员坐在电脑前表情焦虑，桌面上散落着 Postman 截图、深夜的时钟、杂乱的代码线条连接到崩溃的服务器。蓝灰色调，简洁干净，适合技术文档配图。 --ar 16:9
 ```
 
 **说明**：表现手工测试的五个痛点——蝴蝶效应、前置基建、漏测死局、冒烟测试、回归加班。
@@ -29,7 +30,7 @@ A developer sitting at a desk with a panicked expression, surrounded by scattere
 **Prompt**：
 
 ```
-Three connected panels in flat illustration style. Left panel: a person filling out a form/table (labeled "填表格"). Middle panel: nested boxes inside each other, showing a tree structure (labeled "嵌套"). Right panel: a funnel with colored tags being sorted into groups (labeled "标签"). Clean modern design, blue and green accent colors, white background, suitable for developer documentation. --ar 16:9
+扁平插画风格，三个并排面板。左侧：一个人在填写表格，上方标注"填表格"。中间：嵌套的盒子层层包含，形成树状结构，标注"嵌套"。右侧：一个漏斗将彩色标签分类到不同组，标注"标签"。蓝绿配色，白色背景，简洁现代，适合技术文档。 --ar 16:9
 ```
 
 **说明**：三块对应三个理由——DescribeTable 填表格、Describe/Context 嵌套、Label 标签。
@@ -44,7 +45,7 @@ Three connected panels in flat illustration style. Left panel: a person filling 
 **Prompt**：
 
 ```
-Two silhouettes facing each other. Left person (human) is drawing a scaffold/framework structure with simple lines. Right robot/AI icon is filling in the details inside the scaffold with small cubes. Between them a shield icon labeled "compiler check". Flat illustration, warm colors on human side, cool blue on AI side, minimal and clean for technical documentation. --ar 16:9
+扁平插画风格，左侧人物用简单线条绘制一个框架/脚手架结构，右侧 AI 机器人图标在框架内部填充小立方体，中间有一个盾牌图标标注"编译器检查"。左侧暖色调，右侧冷蓝色调，极简干净，适合技术文档。 --ar 16:9
 ```
 
 **说明**：人搭框架（DescribeTable 结构），AI 填充数据（Entry），编译器做类型兜底。
@@ -59,7 +60,7 @@ Two silhouettes facing each other. Left person (human) is drawing a scaffold/fra
 **Prompt**：
 
 ```
-A vertical execution flow diagram showing the Ginkgo test lifecycle. Four labeled sections stacked vertically: top "Describe" (container), second "BeforeEach" (setup hook with arrow pointing down), third "It" (test body), fourth "AfterEach" (cleanup hook with arrow pointing up). Nested layers shown as indented boxes. Clean flat design, blue and green colors, arrows showing execution order: outer BeforeEach → inner BeforeEach → It → inner AfterEach → outer AfterEach. Suitable for developer documentation, white background. --ar 16:9
+垂直执行流程图展示 Ginkgo 测试生命周期。从上到下四个区域：顶部"Describe（容器块）"→"BeforeEach（准备钩子）"带向下箭头 →"It（测试体）"→"AfterEach（清理钩子）"带向上箭头。左侧用缩进方框表示嵌套层次。蓝绿配色，箭头清晰标出执行顺序：外层 BeforeEach → 内层 BeforeEach → It → 内层 AfterEach → 外层 AfterEach。白色背景，适合技术文档。 --ar 16:9
 ```
 
 **说明**：可视化 Describe → BeforeEach → It → AfterEach 的嵌套执行顺序。新手最容易混淆的地方。
@@ -74,7 +75,7 @@ A vertical execution flow diagram showing the Ginkgo test lifecycle. Four labele
 **Prompt**：
 
 ```
-A spreadsheet/table transforming into running test code. Left side: a table with rows labeled "测试场景", columns labeled "输入参数" and "期望结果". Right side: the same rows becoming lines of code (Entry lines). Arrow connecting the table to the code. Flat illustration, clean white background, blue accent color, showing the concept of "填表格 = 写测试". Suitable for technical documentation. --ar 16:9
+扁平插画风格，左侧一张表格，行标注"测试场景"，列标注"输入参数"和"期望结果"。右侧表格中的每一行变成代码行（Entry 行）。箭头从表格指向代码，标注"填表格 = 写测试"。白色背景，蓝色调，简洁清晰，适合技术文档。 --ar 16:9
 ```
 
 **说明**：表现 DescribeTable 的核心概念——"填表格替代写流程"。
@@ -89,7 +90,7 @@ A spreadsheet/table transforming into running test code. Left side: a table with
 **Prompt**：
 
 ```
-A three-layer stacked architecture diagram for a test project. Top layer labeled "测试用例层" with folder icons: channel_test.go, node_test.go. Middle layer labeled "框架层" with icons for client, fixture, matcher. Bottom layer labeled "数据层" with database icon. Arrows showing dependency direction: test cases use framework, framework uses data. Clean flat design, modern blue and gray palette, white background, suitable for developer documentation. --ar 16:9
+三层堆叠架构图。顶层标注"测试用例层"，文件夹图标包含 channel_test.go、node_test.go。中间层标注"框架层"，图标包含 client、fixture、matcher。底层标注"数据层"，数据库图标。箭头标注依赖方向：测试用例依赖框架层，框架层依赖数据层。扁平设计，蓝灰色调，白色背景，适合技术文档。 --ar 16:9
 ```
 
 **说明**：把文字版目录树变成可视化的三层架构图。
@@ -104,7 +105,7 @@ A three-layer stacked architecture diagram for a test project. Top layer labeled
 **Prompt**：
 
 ```
-A circular automated workflow diagram. Starting from "proto 契约定义" (top) → "测试场景清单 (Markdown)" (right) → "AI 自动生成 DescribeTable" (bottom) → "ginkgo run 全绿上线" (left) → back to proto. A robot arm moving between the stages. Flat illustration style, green checkmarks, clean blue background, arrows showing the closed loop. Labels in Chinese: 契约定义, 场景清单, AI生成, ginkgo运行. Suitable for technical documentation. --ar 16:9
+圆形自动化工作流程图。顺时针方向：顶部"Proto 契约定义"→ 右侧"测试场景清单（Markdown）"→ 底部"AI 自动生成 DescribeTable"→ 左侧"Ginkgo Run 全绿上线"→ 回到顶部。流程之间用箭头连接，形成一个闭环。绿色对勾标记，蓝白配色，扁平插画风格，适合技术文档。 --ar 16:9
 ```
 
 **说明**：对应 ASCII 愿景图，可视化自动化闭环的四个环节。
