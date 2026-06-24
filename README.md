@@ -28,12 +28,12 @@
 ├── 2.3 断言：Gomega — 会说话的错误信息
 └── 2.4 标签机制：Label — 按需运行，不陪跑
 
-第三部分：How — 实战：从零写测试套件（15 分钟） 🔥
-├── Step 1：定义请求/响应 struct
-├── Step 2：写 DescribeTable，填 Entry
-├── Step 3：用 Gomega 替代 jsonpath
-├── Step 4：看一次失败的输出
-└── Step 5：让 AI 生成新用例
+第三部分：How — 动手运行配套案例（15 分钟） 🔥
+├── test0 四类块骨架
+├── test1 DescribeTable + 失败输出
+├── test2 嵌套 Context + 嵌套钩子
+├── test3 Eventually 异步等待
+└── test4 AfterEach 资源清理
 
 第四部分：Production — 落地方案（12 分钟）
 ├── 4.1 推荐分层架构
@@ -148,29 +148,36 @@
 
 ### 2.1 一个案例看懂核心骨架
 
-> 先看一个完整测试，再拆解三块结构。看完这个例子，Ginkgo 怎么组织测试你就懂了。
+> 先看一个完整测试，再拆解四类块。看完这个例子，Ginkgo 怎么组织测试你就懂了。
 
 ```go
-var _ = Describe("渠道管理", func() {                              // ① Describe：描述功能模块
+var _ = Describe("Bank Account", func() {
 
-    var channelID uint64                                           // ② 变量：声明在 Describe 内，每条 It 独立
+    var account *Account                              // ① 变量：Describe 内声明，每条 It 独立
 
-    BeforeEach(func() {                                            // ③ 钩子块：每个 It 执行前自动运行
-        channelID = createChannel()                                //    准备数据、初始化变量
+    BeforeEach(func() {                               // ② 钩子块：每个 It 前自动准备数据
+        account = NewAccount()
     })
 
-    AfterEach(func() {                                             // ④ 钩子块：每个 It 执行后自动清理
-        deleteChannel(channelID)
+    Context("存款", func() {                          // ③ Context（when）：表达业务条件
+        It("存款后余额增加", func() {
+            account.Deposit(50)
+            Expect(account.Balance).To(Equal(150.0))
+        })
     })
 
-    It("名称为空-返回参数错误", func() {                            // ⑤ 主体块：一条最小测试用例
-        resp := CreateChannel(CreateChannelReq{Name: ""})
-        Expect(resp.Code).To(Equal(26))                            //    放验证逻辑，不负责准备数据
-    })
+    Context("取款", func() {
+        It("取款成功余额减少", func() {
+            err := account.Withdraw(30)
+            Expect(err).NotTo(HaveOccurred())
+            Expect(account.Balance).To(Equal(70.0))
+        })
 
-    It("创建内部渠道-成功", func() {
-        resp := CreateChannel(CreateChannelReq{Name: "内部渠道"})
-        Expect(resp.Code).To(Equal(0))
+        It("余额不足时取款失败，余额不变", func() {
+            err := account.Withdraw(200)
+            Expect(err).To(HaveOccurred())
+            Expect(account.Balance).To(Equal(100.0))
+        })
     })
 })
 ```
@@ -193,41 +200,31 @@ var _ = Describe("渠道管理", func() {                              // ① De
 
 > **用"填表格"替代"写流程"，场景一目了然**
 
-Ginkgo 的 `DescribeTable` 把测试变成了**声明式数据**——你不用写创建请求→设置 header→发请求→断言的流程，而是直接"填一行描述一个场景"：
+Ginkgo 的 `DescribeTable` 把测试变成了**声明式数据**——函数体只写一次，后面的 `Entry` 只管填数据：
 
 ```go
-type CreateChannelReq struct {
-    Name       string   `json:"name"`
-    IsFallback int32    `json:"isFallback"`
-    Type       int32    `json:"type"`
-    UserIDs    []uint64 `json:"userIds,omitempty"`
-}
+var _ = Describe("Calculator", func() {
 
-// 函数体只写一次，后面的 Entry 只管填数据
-DescribeTable("创建渠道",
-    func(req CreateChannelReq, expectedCode int) {
-        resp := apiClient.CreateChannel(req)
-        Expect(resp.Code).To(Equal(expectedCode))
-    },
-
-    Entry("创建内部渠道-成功",
-        CreateChannelReq{Name: "E2E测试渠道-内部", IsFallback: 2, Type: 1}, 0),
-
-    Entry("名称为空-返回参数错误",
-        CreateChannelReq{Name: "", IsFallback: 2, Type: 1}, 26),
-
-    Entry("Type为0-返回参数错误",
-        CreateChannelReq{Name: "无类型渠道", IsFallback: 2, Type: 0}, 26),
-)
+    Context("Add", func() {
+        DescribeTable("计算两数之和",
+            func(a, b, expected int) {
+                Expect(Add(a, b)).To(Equal(expected))
+            },
+            Entry("正数相加", 2, 3, 5),
+            Entry("含负数", -1, 1, 0),
+            Entry("零加零", 0, 0, 0),
+        )
+    })
+})
 ```
 
 **三件事值得注意**：
 
 | 特性 | 意味着什么 |
 |------|-----------|
-| **每一行 `Entry` 就是一条业务场景** | 不需要写 for 循环、不需要 if 分支。新增用例=加一行，改参数=改一行。测试代码 ≈ 业务描述。 |
-| **`struct` 约束字段** | 类型定义在哪、字段名是什么，一目了然。AI 从类型签名就能知道要填什么数据，不会编造字段。 |
-| **编译期检查** | 字段名写错了、类型传反了——`go build` 就报错，不会跑到一半才发现。 |
+| **每一行 `Entry` 就是一条业务场景** | 不需要写 for 循环、不需要 if 分支。新增用例=加一行，改参数=改一行。 |
+| **参数顺序即协议** | `Entry` 的参数顺序必须匹配测试函数的形参——编译器直接检查，顺序错了就编译不过。 |
+| **零控制流** | 没有分支、没有循环。每条 Entry 纯数据，AI 只需要填参数，不需要理解控制逻辑。 |
 
 > **核心价值**：写测试不是"写代码"，而是"定义场景"。新增场景就是加一行 `Entry(...)`，不改控制流，不改断言逻辑。
 
@@ -319,94 +316,26 @@ go test ./specs/... -ginkgo.label-filter="p0"
 
 ---
 
-## 第三部分：How — 实战：从零写一个测试套件（15 分钟）
+## 第三部分：How — 动手运行配套案例（15 分钟） 🔥
 
-### 现场演示：为"创建渠道 API"写测试
+> 上面的概念看完有点抽象？直接跑起来感受最实在。
 
-> 从 struct 定义 → DescribeTable → Entry → 断言，全程只用 Ginkgo 原生语法。
+打开终端，进入项目目录，一条命令跑一个案例：
 
-**Step 1**：定义请求/响应 struct（3 分钟）
-
-```go
-// 请求体 — 替代 map[string]interface{}
-type CreateChannelReq struct {
-    Name       string   `json:"name"`
-    IsFallback int32    `json:"isFallback"`
-    Type       int32    `json:"type"`
-    UserIDs    []uint64 `json:"userIds,omitempty"`
-}
-
-// 用法：CreateChannelReq{Name: "测试", IsFallback: 2, Type: 1}
-// map[string]interface{}{"name": "测试", ...} ← 这样写的时代该结束了
-```
-
-**Step 2**：写一个 DescribeTable，填入 7 条 Entry（5 分钟）
-
-```go
-// 函数体只需写一次，Entry 只管填数据
-DescribeTable("创建渠道",
-    func(req CreateChannelReq, expectedCode int) {
-        resp := APIClient.CreateChannel(req)
-        Expect(resp.Code).To(Equal(expectedCode))
-    },
-    Entry("创建内部渠道-成功",          CreateChannelReq{Name: "内部渠道", IsFallback: 2, Type: 1}, 0),
-    Entry("创建供应商渠道-成功",        CreateChannelReq{Name: "供应商渠道", IsFallback: 2, Type: 2}, 0),
-    Entry("创建经销商渠道-成功",        CreateChannelReq{Name: "经销商渠道", IsFallback: 2, Type: 3}, 0),
-    Entry("名称为空-返回参数错误",      CreateChannelReq{Name: "", IsFallback: 2, Type: 1}, 26),
-    Entry("Type为0-非兜底-返回参数错误", CreateChannelReq{Name: "无类型", IsFallback: 2, Type: 0}, 26),
-    Entry("兜底渠道 Type=0-创建成功",   CreateChannelReq{Name: "兜底", IsFallback: 1, Type: 0}, 0),
-    Entry("指定关联用户-创建成功",
-        CreateChannelReq{Name: "关联用户渠道", IsFallback: 2, Type: 1, UserIDs: []uint64{90901}}, 0),
-)
-// 7 条用例，30 行代码，没有一行控制流（if/for）
-```
-
-**Step 3**：用 Gomega 做断言（2 分钟）
-
-```go
-Expect(resp.Code).To(Equal(0))
-Expect(resp.Data.ID).NotTo(BeZero())
-```
-
-> `Expect(...).To(...)` 读起来像一句英文：期望 `resp.Code` 等于 0。失败时输出直接告诉你"期望 0，实际拿到了 XX"，不用去查 jsonpath 路径。
-
-**Step 4**：看一次失败的输出（2 分钟）
-
-Go 测试失败时，Ginkgo 会把失败信息精确到场景和字段值：
-
-```
-[FAIL] 渠道管理 创建渠道 名称为空-返回参数错误 [It]
-Expected <26> to equal <0>
-/path/to/channel_test.go:45
-```
-
-> 一眼看到三件事：**哪个场景**（名称为空）、**什么值不对**（期望 0 实际 26）、**在哪行失败**。不用查日志、不用翻代码。
-
-**Step 5**：让 AI 生成新用例（2 分钟）
-
-> 现场演示：把一个 proto 定义 + 上面的 DescribeTable 示例喂给 AI，让它生成"审批节点创建"的测试套件。30 秒出结果，3 条 Entry 编译通过。
-
-**关键收获**：DescribeTable 的三个特征决定了测试质量和 AI 友好度
-
-| 特征 | 好处 |
-|------|------|
-| **每行 Entry 就是一条业务场景** | 新增用例=加一行，不改任何逻辑。失败时精确告诉你哪个场景出问题。 |
-| **struct 约束输入** | 字段名、类型由编译器兜底，不会出现"运行时字段名拼错了"这种事。 |
-| **纯数据无控制流** | AI 只需要填数据，不需要写 if/for 逻辑，生成成功率天然高。 |
-
-### 🧪 动手试试
-
-看完上面的演示，可以直接跑仓库里的配套案例：
-
-| 案例 | 概念 | 命令 |
-|------|------|------|
-| [test0](./test0/) | 四类块骨架（Describe + Context + BeforeEach + It） | `ginkgo -v ./test0/` |
-| [test1](./test1/) | DescribeTable 数据驱动 + Label 标签（含故意错误） | `ginkgo -v ./test1/` |
-| [test2](./test2/) | Context 嵌套 + 内层 BeforeEach + ContainElement | `ginkgo -v ./test2/` |
+| 案例 | 演示重点 | 运行命令 |
+|------|---------|---------|
+| [test0](./test0/) | Describe / Context / BeforeEach / It 四类块 | `ginkgo -v ./test0/` |
+| [test1](./test1/) | DescribeTable 填表格 + 失败输出（含故意写错的代码） | `ginkgo -v ./test1/` |
+| [test2](./test2/) | 嵌套 Context + 嵌套 BeforeEach 的分层行为 | `ginkgo -v ./test2/` |
 | [test3](./test3/) | Eventually 异步等待 | `ginkgo -v ./test3/` |
-| [test4](./test4/) | AfterEach 资源清理（临时文件） | `ginkgo -v ./test4/` |
+| [test4](./test4/) | AfterEach 清理资源（临时文件） | `ginkgo -v ./test4/` |
+
+建议从 `test0` 开始，按编号顺序逐个跑。每个案例先过一遍生产代码（`*_test.go` 的同级 .go 文件），再看测试代码。
+
+**关键收获**：跑完这 5 个案例，你已经掌握了 Ginkgo 80% 的日常用法——剩下的就是根据业务场景灵活组合。
 
 ---
+
 
 ## 第四部分：Production — 落地方案（12 分钟）
 
