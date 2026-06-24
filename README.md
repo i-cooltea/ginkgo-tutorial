@@ -1,6 +1,6 @@
 # 《用 Ginkgo+Gomega 实现 AI 驱动的自动化测试》分享大纲
 
-**时长**：60 分钟 | **目标**：听完就能上手，周一就能写第一条用例
+**时长**：60 分钟 | **目标**：听完就能上手，阅读完本文档就能开始写你的第一条用例
 
 ---
 
@@ -37,11 +37,10 @@
 第四部分：Production — 落地方案（12 分钟）
 ├── 4.1 推荐分层架构
 ├── 4.2 Suite 入口文件模板
-├── 4.3 API Client 封装
-├── 4.4 自定义匹配器
-├── 4.5 CI 集成
-├── 4.6 AI Prompt 模板
-└── 4.7 渐进式推广策略
+├── 4.3 自定义匹配器（基于响应体断言错误码/消息）
+├── 4.4 CI 集成
+├── 4.5 AI Prompt 模板
+└── 4.6 渐进式推广策略
 
 第五部分：Q&A（10 分钟）
 ├── 常见问题预答
@@ -207,10 +206,10 @@ var _ = Describe("渠道管理", func() {                              // ① �
 
 **三句话记住核心骨架**：
 
-| 块 | 是什么 | 一句话 |
-|------|--------|--------|
-| `Describe` / `Context` | 容器块 | 描述"测什么"——组织代码结构，嵌套定义 |
-| `It` | 主体块 | 定义"测什么"——一条用例，只放断言 |
+| 块 | 是什么 | 一句话                       |
+|------|--------|---------------------------|
+| `Describe` / `Context` | 容器块 | 描述"测什么"——组织代码结构，嵌套定义      |
+| `It` | 主体块 | 定义"测什么场景"——一条用例，只放断言      |
 | `BeforeEach` / `AfterEach` | 钩子块 | 定义"准备/清理什么"——每个 It 前后自动执行 |
 
 > **执行顺序**：`BeforeEach` 外层 → 内层 → `It` → `AfterEach` 内层 → 外层。外层搭环境，内层补细节。<br>
@@ -218,44 +217,9 @@ var _ = Describe("渠道管理", func() {                              // ① �
 
 ### 2.2 数据驱动：DescribeTable + Entry
 
-> **这是 AI 生成测试用例最友好的结构**
+> **用"填表格"替代"写流程"，场景一目了然**
 
-**标准 go test 表驱动写法**（过程式代码）：
-
-```go
-testCases := []testCase{
-    {
-        name:         "创建内部渠道-成功",
-        body:         map[string]interface{}{"name": "E2E测试渠道-内部", "isFallback": 2, "type": 1},
-        expectedCode: 0,
-    },
-    {
-        name:           "创建渠道-名称为空",
-        body:           map[string]interface{}{"name": "", "isFallback": 2, "type": 1},
-        expectedCode:   26,
-        httpStatusCode: 400,
-    },
-    // ... 手工维护，字段一多就乱
-}
-
-for _, tc := range testCases {
-    t.Run(tc.name, func(t *testing.T) {
-        req := PostApiClient("/xxx").JSON(tc.body).Expect(t)
-        if tc.httpStatusCode != 0 {
-            req = req.Status(tc.httpStatusCode)
-        } else {
-            req = req.Status(http.StatusOK)
-        }
-        req.Assert(jsonpath.Equal(`$.code`, float64(tc.expectedCode)))
-        req.End()
-    })
-}
-// 问题：map 无类型安全 → AI 容易编造字段名
-//       控制流分支（if httpStatusCode） → AI 容易写错逻辑
-//       float64 转换 → 新手 100% 踩坑
-```
-
-**Ginkgo DescribeTable 写法**（声明式数据）：
+Ginkgo 的 `DescribeTable` 把测试变成了**声明式数据**——你不用写创建请求→设置 header→发请求→断言的流程，而是直接"填一行描述一个场景"：
 
 ```go
 type CreateChannelReq struct {
@@ -265,6 +229,7 @@ type CreateChannelReq struct {
     UserIDs    []uint64 `json:"userIds,omitempty"`
 }
 
+// 函数体只写一次，后面的 Entry 只管填数据
 DescribeTable("创建渠道",
     func(req CreateChannelReq, expectedCode int) {
         resp := apiClient.CreateChannel(req)
@@ -274,62 +239,52 @@ DescribeTable("创建渠道",
     Entry("创建内部渠道-成功",
         CreateChannelReq{Name: "E2E测试渠道-内部", IsFallback: 2, Type: 1}, 0),
 
-    Entry("创建供应商渠道-成功",
-        CreateChannelReq{Name: "E2E测试渠道-供应商", IsFallback: 2, Type: 2}, 0),
-
     Entry("名称为空-返回参数错误",
         CreateChannelReq{Name: "", IsFallback: 2, Type: 1}, 26),
 
     Entry("Type为0-返回参数错误",
         CreateChannelReq{Name: "无类型渠道", IsFallback: 2, Type: 0}, 26),
-
-    Entry("创建经销商渠道(type=3)-成功",
-        CreateChannelReq{Name: "E2E测试渠道-经销商", IsFallback: 2, Type: 3}, 0),
 )
 ```
 
-**为什么这对 AI 更友好？**
+**三件事值得注意**：
 
-```
-1. Entry 是独立的一行 — LLM 擅长逐行生成，不容易断
-2. struct 有类型 — AI 从类型定义知道有哪些字段，不会编造
-3. 编译期检查 — 字段写错当场红字，不会跑到一半才发现
-4. 无控制流分支 — 没有 if httpStatusCode != 0 这种逻辑，每条 Entry 纯数据
-```
+| 特性 | 意味着什么 |
+|------|-----------|
+| **每一行 `Entry` 就是一条业务场景** | 不需要写 for 循环、不需要 if 分支。新增用例=加一行，改参数=改一行。测试代码 ≈ 业务描述。 |
+| **`struct` 约束字段** | 类型定义在哪、字段名是什么，一目了然。AI 从类型签名就能知道要填什么数据，不会编造字段。 |
+| **编译期检查** | 字段名写错了、类型传反了——`go build` 就报错，不会跑到一半才发现。 |
+
+> **核心价值**：写测试不是"写代码"，而是"定义场景"。新增场景就是加一行 `Entry(...)`，不改控制流，不改断言逻辑。
 
 ### 2.3 断言：Gomega — 会说话的错误信息
 
+> 断言是测试的"判官"——Gomega 的判官开口说人话。
+
+**基本断言**：
+
 ```go
-// ✗ jsonpath 风格：失败信息需要二次查代码才能定位
-jsonpath.Equal(`$.code`, float64(0))
-// → expected value at `$.code` to be 0, but got 26
-
-// ✓ Gomega：失败信息直接告诉你业务含义
 Expect(resp.Code).To(Equal(0))
-// → Expected <26> to equal <0>
+// 失败时说：Expected <26> to equal <0>
+// 直接告诉你"期望是 0，实际是 26"，不用翻代码猜
+```
 
-// ✗ jsonpath 风格：数组断言不直观
-jsonpath.GreaterThan(`$.data.list`, 0)  // 只能用在数组字段！
+**复合断言**：
 
-// ✓ Gomega：语义清晰
-Expect(resp.Data.Items).NotTo(BeEmpty())
-Expect(resp.Data.Items).To(HaveLen(3))
-Expect(resp.Data.Total).To(BeNumerically(">", 0))
-
-// ✗ 标准断言：复杂条件写起来啰嗦
-if code != 0 && code != 26 { t.Fatal("unexpected code") }
-
-// ✓ Gomega：组合匹配一目了然
-Expect(resp.Data.Items).To(ContainElement(
-    HaveField("Name", "E2E测试渠道-内部"),
-))
+```go
+// 组合条件
 Expect(resp.Code).To(SatisfyAny(
     Equal(0),       // 成功
     Equal(26),      // 参数错误
 ))
+
+// 嵌套结构检查
+Expect(resp.Data.Items).To(ContainElement(
+    HaveField("Name", "E2E测试渠道-内部"),
+))
 ```
 
-**常用 Gomega 匹配器速查**：
+**常用匹配器速查**：
 
 | 匹配器 | 用途 | 示例 |
 |--------|------|------|
@@ -341,8 +296,6 @@ Expect(resp.Code).To(SatisfyAny(
 | `ContainElement(m)` | 包含某元素 | `Expect(items).To(ContainElement(...))` |
 | `HaveField(f, m)` | 字段匹配 | `Expect(item).To(HaveField("Name", "xxx"))` |
 | `BeNumerically(op, v)` | 数值比较 | `Expect(total).To(BeNumerically(">", 0))` |
-| `Succeed()` | err == nil | `Expect(err).To(Succeed())` |
-| `HaveOccurred()` | err != nil | `Expect(err).To(HaveOccurred())` |
 
 ### 2.4 标签机制：Label — 按需运行，不陪跑
 
@@ -428,37 +381,38 @@ DescribeTable("创建渠道",
 // 7 条用例，30 行代码，没有一行控制流（if/for）
 ```
 
-**Step 3**：用 Gomega 替代 jsonpath（2 分钟）
+**Step 3**：用 Gomega 做断言（2 分钟）
 
 ```go
-// ✗ jsonpath → 字符串路径，IDE 不感知
-jsonpath.Equal(`$.code`, float64(0))
-jsonpath.Present(`$.data.id`)
-
-// ✓ Gomega → 类型安全，IDE 自动补全
 Expect(resp.Code).To(Equal(0))
 Expect(resp.Data.ID).NotTo(BeZero())
 ```
 
+> `Expect(...).To(...)` 读起来像一句英文：期望 `resp.Code` 等于 0。失败时输出直接告诉你"期望 0，实际拿到了 XX"，不用去查 jsonpath 路径。
+
 **Step 4**：看一次失败的输出（2 分钟）
 
-| 标准 go test + jsonpath 失败时 | Ginkgo 失败时 |
-|---|---|
-| `--- FAIL: TestCreateChannel/创建渠道-名称为空 (0.02s)` <br> `JSON path "$.code" expected to be 0, but got 26` | `[FAIL] 渠道管理 创建渠道 名称为空-返回参数错误 [It]` <br> `Expected <26> to equal <0>` <br> `/path/to/channel_test.go:45` |
-| 只能看到哪个 test 函数失败，子测试名不显眼 | 精确到场景，一眼看到值，所见即所得 |
+Go 测试失败时，Ginkgo 会把失败信息精确到场景和字段值：
+
+```
+[FAIL] 渠道管理 创建渠道 名称为空-返回参数错误 [It]
+Expected <26> to equal <0>
+/path/to/channel_test.go:45
+```
+
+> 一眼看到三件事：**哪个场景**（名称为空）、**什么值不对**（期望 0 实际 26）、**在哪行失败**。不用查日志、不用翻代码。
 
 **Step 5**：让 AI 生成新用例（2 分钟）
 
 > 现场演示：把一个 proto 定义 + 上面的 DescribeTable 示例喂给 AI，让它生成"审批节点创建"的测试套件。30 秒出结果，3 条 Entry 编译通过。
 
-**关键收获**：
+**关键收获**：DescribeTable 的三个特征决定了测试质量和 AI 友好度
 
-| | 标准 go test 表驱动 | DescribeTable |
-|---|---|---|
-| 代码行数（7 用例） | ~60 行 | ~30 行 |
-| AI 生成成功率 | ~70% | ~95% |
-| 新增用例成本 | 写 struct + 控制流 | 加一行 `Entry(...)` |
-| 失败定位时间 | 翻日志 >30s | 读输出 <5s |
+| 特征 | 好处 |
+|------|------|
+| **每行 Entry 就是一条业务场景** | 新增用例=加一行，不改任何逻辑。失败时精确告诉你哪个场景出问题。 |
+| **struct 约束输入** | 字段名、类型由编译器兜底，不会出现"运行时字段名拼错了"这种事。 |
+| **纯数据无控制流** | AI 只需要填数据，不需要写 if/for 逻辑，生成成功率天然高。 |
 
 ---
 
@@ -509,80 +463,40 @@ func TestSuggestion(t *testing.T) {
 }
 ```
 
-### 4.3 API Client 封装示例
+### 4.3 自定义匹配器 — 减少重复断言
 
-```go
-// pkg/client/client.go
-package client
-
-import (
-    "encoding/json"
-    "net/http"
-    "digitizing_center/test/pkg/auth"
-)
-
-var API *Client
-
-type Client struct {
-    BaseURL string
-    HTTP    *http.Client
-}
-
-func NewClient(baseURL string) *Client {
-    return &Client{
-        BaseURL: baseURL,
-        HTTP:    &http.Client{Timeout: 10 * time.Second},
-    }
-}
-
-// doPost 通用 POST 请求（封装 token + headers）
-func (c *Client) doPost(path string, reqBody, respData interface{}) (*Response, error) {
-    body, _ := json.Marshal(reqBody)
-    req, _ := http.NewRequest("POST", c.BaseURL+path, bytes.NewReader(body))
-    req.Header.Set("Authorization", "Bearer "+auth.TokenMgr.GetAccessToken())
-    req.Header.Set("Content-Type", "application/json")
-    req.Header.Set("x-device-id", "1234567")
-    req.Header.Set("x-menu-id", "1034")
-
-    rawResp, err := c.HTTP.Do(req)
-    if err != nil { return nil, err }
-    defer rawResp.Body.Close()
-
-    var resp Response
-    json.NewDecoder(rawResp.Body).Decode(&resp)
-    if respData != nil && resp.Data != nil {
-        json.Unmarshal(resp.Data, respData)
-    }
-    return &resp, nil
-}
-
-// Response 统一响应格式
-type Response struct {
-    Code  int             `json:"code"`
-    Msg   string          `json:"msg"`
-    Data  json.RawMessage `json:"data"`
-}
-```
-
-### 4.4 自定义匹配器 — 减少重复断言
+核心思路：**统一响应体**（code + msg + data）封装成 `client.Response` 后，自定义匹配器可以直接在这层结构上做断言，测试代码不用每次都拆响应。
 
 ```go
 // pkg/matcher/biz.go
 package matcher
 
-import "github.com/onsi/gomega/types"
+import (
+    . "github.com/onsi/gomega"        // 使用 Gomega 的 WithTransform / Equal
+    "github.com/onsi/gomega/types"
+)
 
-// HaveCode 业务 code 匹配器
+// HaveCode — 验证业务错误码
+// 使用：Expect(resp).To(HaveCode(0))
+//       Expect(resp).To(HaveCode(26))  // 参数错误
 func HaveCode(expected int) types.GomegaMatcher {
     return WithTransform(func(resp *client.Response) int {
         return resp.Code
     }, Equal(expected))
 }
 
-// 使用：Expect(resp).To(HaveCode(0))
+// HaveMsg — 验证错误提示信息
+// 使用：Expect(resp).To(HaveMsg("参数不能为空"))
+func HaveMsg(expected string) types.GomegaMatcher {
+    return WithTransform(func(resp *client.Response) string {
+        return resp.Msg
+    }, Equal(expected))
+}
 ```
 
-### 4.5 CI 集成
+> 匹配器都基于 `client.Response` 做断言，底层 HTTP 细节被屏蔽了。写测试时你只需要关心业务字段，不用管状态码、header、JSON 解析。
+
+### 4.4 CI 集成
 
 ```bash
 # Makefile
@@ -609,7 +523,7 @@ test-report:
 	ginkgo -r --junit-report=report.xml --json-report=report.json ./specs/...
 ```
 
-### 4.6 让 AI 写出更好测试的 Prompt 模板
+### 4.5 让 AI 写出更好测试的 Prompt 模板
 
 **模板 1：新功能生成测试用例**
 
@@ -656,7 +570,7 @@ Diff：
 <粘贴 git diff 输出>
 ```
 
-### 4.7 渐进式推广策略
+### 4.6 渐进式推广策略
 
 | 阶段 1（本周）             | 阶段 2（下周）          | 阶段 3（一个月内） |
 |----------------------|-------------------|---|
@@ -703,8 +617,8 @@ Diff：
 | 资料 | 形式 |
 |------|------|
 | 改造后的示例 repo | `ginkgo-tutorial/example/` |
-| AI Prompt 模板 | 本文档 4.6 节 |
-| 迁移 checklist | 本文档 4.7 节 |
+| AI Prompt 模板 | 本文档 4.5 节 |
+| 迁移 checklist | 本文档 4.6 节 |
 | Gomega 匹配器速查表 | 本文档 2.3 节 |
 
 ### C. 依赖安装
