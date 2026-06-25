@@ -9,44 +9,31 @@
 ```
 第一部分：Why — 为什么要测试 & 为何引入这个框架？（8 分钟）
 ├── 1.1 为什么需要做自动化测试？
-│   ├── 裸奔的重构与蝴蝶效应
-│   ├── 繁重的"前置基建"
-│   ├── 提测盲区与漏测死局
-│   ├── "一小时"的冒烟测试
-│   └── 繁重的"回归测试"
-└── 1.2 为什么选 Ginkgo 而不是其他？
-    └── 1.3 为什么结合 AI？
+├── 1.2 为什么选 Ginkgo 而不是其他？
+└── 1.3 人搭框架，AI 生成用例
 
 第二部分：What — Ginkgo 核心骨架 + 三件套（15 分钟）
 ├── 2.1 核心骨架：四种块与嵌套执行顺序 ⭐
-│   ├── Describe — 定义被测模块
-│   ├── Context / When — 表达业务条件
-│   ├── It — 定义具体场景
-│   ├── 钩子块 BeforeEach / JustBeforeEach / AfterEach
-│   └── 📌 嵌套执行规则 & BeforeEach 变量初始化
 ├── 2.2 数据驱动：DescribeTable + Entry ⭐
 ├── 2.3 断言：Gomega — 会说话的错误信息
 └── 2.4 标签机制：Label — 按需运行，不陪跑
 
 第三部分：How — 动手运行配套案例（15 分钟） 🔥
-├── test0 四类块骨架
-├── test1 DescribeTable + 失败输出
-├── test2 嵌套 Context + 嵌套钩子
-├── test3 Eventually 异步等待
-└── test4 AfterEach 资源清理
+└── test1~test5 五个配套案例
 
 第四部分：Production — 落地方案（12 分钟）
+├── 后端同学最常问的 5 个问题
 ├── 4.1 推荐分层架构
-├── 4.2 Suite 入口文件模板
-├── 4.3 自定义匹配器（基于响应体断言错误码/消息）
-├── 4.4 CI 集成
-├── 4.5 AI Prompt 模板
-└── 🎯 终极愿景：后端测试共用契约，全自动闭环
+├── 4.2 自定义匹配器
+├── 4.3 CI 集成
+├── 4.4 AI Prompt 模板
+├── 4.5 项目实战
+└── 4.6 终极愿景：后端测试共用契约，全自动闭环
 
 第五部分：进阶 — 用 Claude Code 加速
-├── 6.1 Skill Command：一键生成测试
-├── 6.2 Sub-agent：并行回归验证
-└── 6.3 日常提交流程闭环
+├── 5.1 Skill Command：一键生成测试
+├── 5.2 Sub-agent：并行回归验证
+└── 5.3 日常提交流程闭环
 
 第六部分：附录
 ```
@@ -69,13 +56,13 @@
 
 **破局**
 
-| 痛点         | Ginkgo + Gomega 怎么破                          |
-|------------|----------------------------------------------|
-| 重构引起蝴蝶效应   | 全量自动化回归，改一行跑全量，5 分钟扼杀连锁反应                    |
+| 痛点         | Ginkgo + Gomega 怎么破                         |
+|------------|---------------------------------------------|
+| 重构引起蝴蝶效应   | 全量自动化回归，改一行跑全量，5 分钟扼杀连锁反应                   |
 | 前置基建繁重     | 造数据的逻辑写成 可以重复调用的代码，BeforeEach 每次自动执行，人手只做一次 |
-| 提测盲区漏测死局   | AI + DescribeTable 穷举边界，生成人脑容易漏的用例           |
-| 冒烟测试耗时 1h+ | 用例文档直接翻译成 `Entry(...)`，1 小时变 30 秒，每次发版自动跑    |
-| 发版前加班回归  | CI 定时跑全量，截图换成 JUnit 报告，周五 6 点准时下班            |
+| 提测盲区漏测死局   | AI + DescribeTable 穷举边界，生成人脑容易漏的用例          |
+| 冒烟测试耗时 1h+ | 用例文档直接翻译成 `Entry(...)`，1 小时变 30 秒，每次发版自动跑   |
+| 发版前加班回归  | CI 定时跑全量，将人工测试 换成自动化测试报告，压缩发版时间 准时下班        |
 
 ![痛点总览](./images/pain-points.jpg)
 
@@ -184,7 +171,7 @@ var _ = Describe("Bank Account", func() {
 
 ![四类块执行顺序](./images/block-execution.jpg)
 
-📎 **配套案例**：[test0 — 四类块骨架](./test0/) · [test4 — AfterEach 资源清理](./test4/)
+📎 **配套案例**：[test1 — 四类块骨架](./test1/) · [test5 — AfterEach 资源清理](./test5/)
 
 ### 2.2 数据驱动：DescribeTable + Entry
 
@@ -220,7 +207,7 @@ var _ = Describe("Calculator", func() {
 
 ![DescribeTable 概念](./images/describe-table.jpg)
 
-📎 **配套案例**：[test1 — DescribeTable 数据驱动 + Label 标签](./test1/)（含故意错误，可演示失败输出）
+📎 **配套案例**：[test2 — DescribeTable 数据驱动 + Label 标签](./test2/)（含故意错误，可演示失败输出）
 
 ### 2.3 断言：Gomega — 会说话的错误信息
 
@@ -262,7 +249,7 @@ Expect(resp.Data.Items).To(ContainElement(
 | `HaveField(f, m)` | 字段匹配 | `Expect(item).To(HaveField("Name", "xxx"))` |
 | `BeNumerically(op, v)` | 数值比较 | `Expect(total).To(BeNumerically(">", 0))` |
 
-📎 **配套案例**：[test2 — Context 嵌套 + 嵌套钩子](./test2/)（演示内层 BeforeEach + ContainElement 匹配器）
+📎 **配套案例**：[test3 — Context 嵌套 + 嵌套钩子](./test3/)（演示内层 BeforeEach + ContainElement 匹配器）
 
 ### 2.4 标签机制：Label — 按需运行，不陪跑
 
@@ -304,7 +291,7 @@ go test ./specs/... -ginkgo.label-filter="p0"
 | `flaky` | 不稳定用例 | 单独重试，不阻塞 CI |
 | `module-xxx` | 按模块分类 | 改某模块代码时只跑该模块 |
 
-📎 **配套案例**：[test1 — Label 标签标记](./test1/) · [test3 — Eventually 异步等待](./test3/)
+📎 **配套案例**：[test2 — Label 标签标记](./test2/) · [test4 — Eventually 异步等待](./test4/)
 
 ---
 
@@ -316,13 +303,13 @@ go test ./specs/... -ginkgo.label-filter="p0"
 
 | 案例 | 演示重点 | 运行命令 |
 |------|---------|---------|
-| [test0](./test0/) | Describe / Context / BeforeEach / It 四类块 | `ginkgo -v ./test0/` |
-| [test1](./test1/) | DescribeTable 填表格 + 失败输出（含故意写错的代码） | `ginkgo -v ./test1/` |
-| [test2](./test2/) | 嵌套 Context + 嵌套 BeforeEach 的分层行为 | `ginkgo -v ./test2/` |
-| [test3](./test3/) | Eventually 异步等待 | `ginkgo -v ./test3/` |
-| [test4](./test4/) | AfterEach 清理资源（临时文件） | `ginkgo -v ./test4/` |
+| [test1](./test1/) | Describe / Context / BeforeEach / It 四类块 | `ginkgo -v ./test1/` |
+| [test2](./test2/) | DescribeTable 填表格 + 失败输出（含故意写错的代码） | `ginkgo -v ./test2/` |
+| [test3](./test3/) | 嵌套 Context + 嵌套 BeforeEach 的分层行为 | `ginkgo -v ./test3/` |
+| [test4](./test4/) | Eventually 异步等待 | `ginkgo -v ./test4/` |
+| [test5](./test5/) | AfterEach 清理资源（临时文件） | `ginkgo -v ./test5/` |
 
-建议从 `test0` 开始，按编号顺序逐个跑。每个案例先过一遍生产代码（`*_test.go` 的同级 .go 文件），再看测试代码。
+建议从 `test1` 开始，按编号顺序逐个跑。每个案例先过一遍生产代码（`*_test.go` 的同级 .go 文件），再看测试代码。
 
 **关键收获**：跑完这 5 个案例，你已经掌握了 Ginkgo 80% 的日常用法——剩下的就是根据业务场景灵活组合。
 
@@ -330,6 +317,20 @@ go test ./specs/... -ginkgo.label-filter="p0"
 
 
 ## 第四部分：Production — 落地方案（12 分钟）
+
+### 后端同学最常问的 5 个问题
+
+> demo 跑完了，回到你的项目——是不是在想：数据库怎么办？现有测试要重写吗？以下是后端同学最关心的几个实际问题，先打消顾虑，再看落地架构。
+
+| 担忧 | 答案 |
+|------|------|
+| **数据库状态怎么管理？每次跑完数据不脏吗？** | `BeforeEach` 中开启事务 → `AfterEach` 中 `ROLLBACK`，每个用例跑在独立事务里，互不污染，跑完自动回滚。 |
+| **测试数据怎么造？手写 SQL 太麻烦。** | 封装 fixture 工厂函数：`CreateTestUser(WithRole("admin"))`。一次定义，所有用例复用。BeforeEach 自动调用，人手只写一次。 |
+| **Ginkgo 比 go test 慢多少？** | Suite 启动多 ~40ms 开销，对集成测试可忽略。内置 `ginkgo -p` 进程级并行，多包场景反而比串行 go test 快。 |
+| **我们是 gRPC/tRPC 不是 HTTP，能用吗？** | Ginkgo 是测试框架，不绑协议。你写的 client 是什么协议它就测什么——gRPC client 发起调用，Gomega 断言响应，完全通用。 |
+| **Ginkgo 和现有 go test 能共存吗？** | 能，同一个包里混用，`go test ./...` 一条命令全跑。已有的 go test 不需要改，Ginkgo 只用在 API 集成测试等更适合的场景。纯函数单测继续用标准 go test，各取所长。 |
+
+> **一句话**：Ginkgo 不要求你推翻现有测试体系。它是在 go test 之上的一层 DSL，用在它擅长的地方就行。
 
 ### 4.1 推荐分层架构
 
@@ -359,26 +360,7 @@ test/
 
 ![测试分层架构](./images/test-architecture.jpg)
 
-### 4.2 Suite 入口文件模板
-
-```go
-// suggestion_suite_test.go
-package suggestion_test
-
-import (
-    "testing"
-
-    . "github.com/onsi/ginkgo/v2"
-    . "github.com/onsi/gomega"
-)
-
-func TestSuggestion(t *testing.T) {
-    RegisterFailHandler(Fail)
-    RunSpecs(t, "意见模块测试套件")
-}
-```
-
-### 4.3 自定义匹配器 — 减少重复断言
+### 4.2 自定义匹配器 — 减少重复断言
 
 核心思路：**统一响应体**（code + msg + data）封装成 `client.Response` 后，自定义匹配器可以直接在这层结构上做断言，测试代码不用每次都拆响应。
 
@@ -411,7 +393,7 @@ func HaveMsg(expected string) types.GomegaMatcher {
 
 > 匹配器都基于 `client.Response` 做断言，底层 HTTP 细节被屏蔽了。写测试时你只需要关心业务字段，不用管状态码、header、JSON 解析。
 
-### 4.4 CI 集成
+### 4.3 CI 集成
 
 ```bash
 # Makefile
@@ -438,7 +420,7 @@ test-report:
 	ginkgo -r --junit-report=report.xml --json-report=report.json ./specs/...
 ```
 
-### 4.5 让 AI 写出更好测试的 Prompt 模板
+### 4.4 让 AI 写出更好测试的 Prompt 模板
 
 **模板 1：新功能生成测试用例**
 
@@ -487,28 +469,35 @@ Diff：
 
 > 以上模板也收录在 [`ai/prompts/`](./ai/prompts/) 目录下，可直接复制使用。
 
+### 4.5 项目实战（TODO：待补充）
+
+> 🚧 此章节预留给真实项目试点后的实践数据，分享前完成补充。
+
+**试点计划**：选择一个中等复杂度的业务模块，用 Ginkgo 完成从 0 到 1 的 API 集成测试覆盖，记录以下数据：
+
+| 维度 | 待填写 |
+|------|--------|
+| 试点模块 | xxx 模块（如用户管理 / 权限校验 / 审批流程） |
+| 编写用例数 | xx 条 |
+| 发现历史遗漏问题 | xx 个（边界漏测 / 参数校验缺失 / 并发问题） |
+| AI 辅助生成占比 | xx% 的用例由 AI 生成初稿 |
+| AI 生成一次通过率 | xx%（无需修改直接编译通过的比例） |
+| CI 单模块运行时间 | xx 秒 |
+| 上线前拦截次数 | 已拦截 xx 次"不改动代码但用例红了"的情况 |
+
+**试点过程中的关键踩坑**（分享时更有价值）：
+
+1. 待补充：如测试数据隔离方案的选择过程
+2. 待补充：如 fixture 工厂的设计演进
+3. 待补充：如 CI 配置的踩坑和最终方案
+
+> 💡 **分享建议**：这一节不用等"全做完"再补充。跑通第一个模块、拿到第一组数据就可以填进来——踩坑的过程比完美的结果更有说服力。
+
 ---
 
-### 终极愿景：解放双手，让测试成为自动化闭环
+### 4.6 终极愿景：解放双手，让测试成为自动化闭环
 
-```
-                  proto/契约定义
-                  (后端 & 测试共用)
-                       │
-                       ▼
-              测试场景清单 (Markdown)
-              ─── 人维护，一条场景一行
-              ─── 不写代码，只描述业务
-                       │
-                       ▼
-     ┌──── AI 自动生成 DescribeTable + Entry ────┐
-     │                   │                       │
-     │         后端代码变更触发                    │
-     │     proto 更新 → 测试用例自动重新生成       │
-     │                   │                       │
-     └───→ ginkgo run，全绿 → 放心上线 ←─────────┘
-                失败 → 回滚/修复
-```
+![终极愿景](./images/ultimate-vision.jpg)
 
 **四个目标，逐个落地：**
 
@@ -521,20 +510,18 @@ Diff：
 
 > **自动化测试的最高形态不是"写代码测代码"，而是"人定场景，AI 写用例，机器跑全量"。写一次，跑无数次，每次更新都是自动的。**
 
-![终极愿景](./images/ultimate-vision.jpg)
-
 ---
 
-## 第六部分：进阶 — 用 Claude Code 加速测试工作流
+## 第五部分：进阶 — 用 Claude Code 加速测试工作流
 
 > 以下特性依赖 Claude Code 环境，非必需。如果你的团队已在用 Claude Code，这些技巧能进一步消除"写测试"这个动作本身。
 
-### 6.1 一键生成测试（Skill Command）
+### 5.1 一键生成测试（Skill Command）
 
 把 Prompt 模板注册为自定义 Skill，以后在终端敲一行命令就能生成测试：
 
 ```bash
-# 在 .claude/skills/ 下注册 gen-test 技能（参考 ai/skills/gen-test.md），内部引用 §4.5 的模板
+# 在 .claude/skills/ 下注册 gen-test 技能（参考 ai/skills/gen-test.md），内部引用 §4.4 的模板
 /gen-test 为用户注册接口生成 DescribeTable 测试，覆盖空值、重复、边界
 ```
 
@@ -542,7 +529,7 @@ Diff：
 
 **适合场景**：新接口写完 handler 后，顺手敲一条命令生成测试套件。
 
-### 6.2 并行回归验证（Sub-agent）
+### 5.2 并行回归验证（Sub-agent）
 
 改动涉及多个模块时，让 AI 自动拆解任务、并行验证：
 
@@ -560,7 +547,7 @@ Diff：
 
 **适合场景**：重构核心逻辑后，快速验证影响面。
 
-### 6.3 日常提交流程闭环
+### 5.3 日常提交流程闭环
 
 ```bash
 # 一条命令走完全部流程
@@ -583,9 +570,9 @@ Diff：
 | 资料 | 形式 |
 |------|------|
 | 改造后的示例 repo | `ginkgo-tutorial/example/` |
-| AI Prompt 模板 | 本文档 4.5 节 · [`ai/prompts/`](./ai/prompts/) |
+| AI Prompt 模板 | 本文档 4.4 节 · [`ai/prompts/`](./ai/prompts/) |
 | Claude Code Skill 定义 | [`ai/skills/gen-test.md`](./ai/skills/gen-test.md) |
-| 配套案例源码 | [test0](./test0/) ~ [test4](./test4/) |
+| 配套案例源码 | [test1](./test1/) ~ [test5](./test5/) |
 | Gomega 匹配器速查表 | 本文档 2.3 节 |
 
 ### C. 依赖安装
@@ -599,11 +586,11 @@ go get github.com/onsi/gomega
 
 | 目录 | 核心概念 | 文档章节 | 运行命令 |
 |------|---------|---------|---------|
-| [test0](./test0/) | 四类块骨架：Describe + Context + BeforeEach + It | §2.1 | `ginkgo -v ./test0/` |
-| [test1](./test1/) | DescribeTable 数据驱动 + Label 标签（含故意错误） | §2.2 / §2.4 | `ginkgo -v ./test1/` |
-| [test2](./test2/) | Context 嵌套 + 内层 BeforeEach + ContainElement | §2.1 嵌套 / §2.3 | `ginkgo -v ./test2/` |
-| [test3](./test3/) | Eventually 异步等待 | §2.4 附录 | `ginkgo -v ./test3/` |
-| [test4](./test4/) | AfterEach 资源清理（临时文件） | §2.1 钩子块 | `ginkgo -v ./test4/` |
+| [test1](./test1/) | 四类块骨架：Describe + Context + BeforeEach + It | §2.1 | `ginkgo -v ./test1/` |
+| [test2](./test2/) | DescribeTable 数据驱动 + Label 标签（含故意错误） | §2.2 / §2.4 | `ginkgo -v ./test2/` |
+| [test3](./test3/) | Context 嵌套 + 内层 BeforeEach + ContainElement | §2.1 嵌套 / §2.3 | `ginkgo -v ./test3/` |
+| [test4](./test4/) | Eventually 异步等待 | §2.4 附录 | `ginkgo -v ./test4/` |
+| [test5](./test5/) | AfterEach 资源清理（临时文件） | §2.1 钩子块 | `ginkgo -v ./test5/` |
 
 ### E. 实用链接汇总
 

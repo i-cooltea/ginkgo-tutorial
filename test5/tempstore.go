@@ -1,4 +1,4 @@
-package test4
+package test5
 
 import (
 	"os"

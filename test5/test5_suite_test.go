@@ -1,4 +1,4 @@
-package test0_test
+package test5
 
 import (
 	"testing"
@@ -7,7 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-func TestAccount(t *testing.T) {
+func TestTempStore(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Account Suite")
+	RunSpecs(t, "TempStore Suite")
 }

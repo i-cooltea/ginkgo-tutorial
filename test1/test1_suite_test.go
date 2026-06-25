@@ -7,7 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-func TestGinkgoTutorial(t *testing.T) {
+func TestAccount(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "GinkgoTutorial Suite")
+	RunSpecs(t, "Account Suite")
 }

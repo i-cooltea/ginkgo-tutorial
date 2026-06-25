@@ -1,19 +1,20 @@
-package test0_test
+package test1_test
 
 import (
+	test1 "ginkgo-tutorial/test1"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	test0 "ginkgo-tutorial/test0"
 )
 
 var _ = Describe("Bank Account", func() {
 
 	// ① 变量声明在 Describe 内，每条 It 互不干扰
-	var account *test0.Account
+	var account *test1.Account
 
 	// ② 钩子块 BeforeEach：每个 It 前自动执行
 	BeforeEach(func() {
-		account = test0.NewAccount()
+		account = test1.NewAccount()
 	})
 
 	// ③ Context（when）嵌套表达业务条件

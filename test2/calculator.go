@@ -1,4 +1,4 @@
-package test1
+package test2
 
 func Add(a, b int) int {
 	return a + b

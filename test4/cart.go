@@ -1,4 +1,6 @@
-package test2
+package test4
+
+import "time"
 
 type Item struct {
 	Name  string
@@ -19,4 +21,13 @@ func (c *Cart) TotalPrice() float64 {
 		total += item.Price
 	}
 	return total
+}
+
+// 模拟异步把订单状态改为 "success"
+func AsyncCheckout(cart *Cart, status *string) {
+	go func() {
+		// 模拟网络延迟
+		time.Sleep(1000 * time.Millisecond)
+		*status = "success"
+	}()
 }

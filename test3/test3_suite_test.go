@@ -7,7 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-func TestCartAsync(t *testing.T) {
+func TestTest2(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "Cart Async Suite")
+	RunSpecs(t, "Test2 Suite")
 }

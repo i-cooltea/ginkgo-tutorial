@@ -1,4 +1,4 @@
-package test1
+package test2
 
 import (
 	. "github.com/onsi/ginkgo/v2"

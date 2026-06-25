@@ -3,7 +3,6 @@ package test3
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"time"
 )
 
 var _ = Describe("购物车模块 (Cart)", func() {
@@ -15,21 +14,27 @@ var _ = Describe("购物车模块 (Cart)", func() {
 		cart = &Cart{}
 	})
 
-	Context("当购物车异步结算", func() {
+	// Context 用于区分不同的“场景/状态”
+	Context("当购物车是空的时候", func() {
+		It("总金额应该为 0", func() {
+			Expect(cart.TotalPrice()).To(BeNumerically("==", 0.0))
+		})
+	})
+
+	Context("当购物车添加了商品后", func() {
 		// 这个 BeforeEach 只在当前 Context 块内生效
 		BeforeEach(func() {
 			cart.AddItem(Item{Name: "Go语言圣经", Price: 50.0})
 			cart.AddItem(Item{Name: "鼠标", Price: 30.0})
 		})
 
-		It("应该在有限时间内完成异步结算", func() {
-			orderStatus := "pending"
-			AsyncCheckout(cart, &orderStatus)
+		It("应该正确计算商品总价", func() {
+			Expect(cart.TotalPrice()).To(BeNumerically("==", 80.0))
+		})
 
-			// 持续轮询，直到 orderStatus 变成 "success"，超时时间 1 秒
-			Eventually(func() string {
-				return orderStatus
-			}).Within(2 * time.Second).Should(Equal("success"))
+		It("商品列表中应当包含鼠标", func() {
+			// 体验 Gomega 丰富的匹配器 (Matchers)
+			Expect(cart.Items).To(ContainElement(Item{Name: "鼠标", Price: 30.0}))
 		})
 	})
 })
