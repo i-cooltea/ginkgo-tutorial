@@ -301,6 +301,8 @@ go test ./specs/... -ginkgo.label-filter="p0"
 
 打开终端，进入项目目录，一条命令跑一个案例：
 
+> 🚀 **还没搭好环境？** 参照 [QUICK_START.md](./QUICK_START.md) 完成 Ginkgo 脚手架搭建和 Hello World，5 分钟搞定环境。
+
 | 案例 | 演示重点 | 运行命令 |
 |------|---------|---------|
 | [test1](./test1/) | Describe / Context / BeforeEach / It 四类块 | `ginkgo -v ./test1/` |
@@ -563,12 +565,14 @@ Diff：
 
 ### A. 预习材料（分享前 5 分钟可看完）
 
+- [QUICK_START.md](./QUICK_START.md) — 环境搭建 & Hello World（**推荐先跑这个**）
 - [Ginkgo 官方 Quick Start](https://onsi.github.io/ginkgo/#getting-started)
 
 ### B. 会后可拿走的资料
 
 | 资料 | 形式 |
 |------|------|
+| 快速入门指南 | [QUICK_START.md](./QUICK_START.md) |
 | 改造后的示例 repo | `ginkgo-tutorial/example/` |
 | AI Prompt 模板 | 本文档 4.4 节 · [`ai/prompts/`](./ai/prompts/) |
 | Claude Code Skill 定义 | [`ai/skills/gen-test.md`](./ai/skills/gen-test.md) |

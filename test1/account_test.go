@@ -14,6 +14,7 @@ var _ = Describe("Bank Account", func() {
 
 	// ② 钩子块 BeforeEach：每个 It 前自动执行
 	BeforeEach(func() {
+		// 初始账户 100
 		account = test1.NewAccount()
 	})
 
