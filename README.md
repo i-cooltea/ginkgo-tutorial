@@ -326,7 +326,7 @@ go test ./specs/... -ginkgo.label-filter="p0"
 
 | 担忧 | 答案 |
 |------|------|
-| **数据库状态怎么管理？每次跑完数据不脏吗？** | `BeforeEach` 中开启事务 → `AfterEach` 中 `ROLLBACK`，每个用例跑在独立事务里，互不污染，跑完自动回滚。 |
+| **数据库状态怎么管理？每次跑完数据不脏吗？** | 我们是 `prepare.sql` + clean 方案：每个用例定义自己的测试数据（prepare.sql），跑完自动清理，互不污染。需长期驻留的数据可以写在长期数据区。 |
 | **测试数据怎么造？手写 SQL 太麻烦。** | 封装 fixture 工厂函数：`CreateTestUser(WithRole("admin"))`。一次定义，所有用例复用。BeforeEach 自动调用，人手只写一次。 |
 | **Ginkgo 比 go test 慢多少？** | Suite 启动多 ~40ms 开销，对集成测试可忽略。内置 `ginkgo -p` 进程级并行，多包场景反而比串行 go test 快。 |
 | **我们是 gRPC/tRPC 不是 HTTP，能用吗？** | Ginkgo 是测试框架，不绑协议。你写的 client 是什么协议它就测什么——gRPC client 发起调用，Gomega 断言响应，完全通用。 |
