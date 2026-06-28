@@ -324,12 +324,12 @@ go test ./specs/... -ginkgo.label-filter="p0"
 
 > demo 跑完了，回到你的项目——是不是在想：数据库怎么办？现有测试要重写吗？以下是后端同学最关心的几个实际问题，先打消顾虑，再看落地架构。
 
-| 担忧 | 答案 |
-|------|------|
-| **数据库状态怎么管理？每次跑完数据不脏吗？** | 我们是 `prepare.sql` + clean 方案：每个用例定义自己的测试数据（prepare.sql），跑完自动清理，互不污染。需长期驻留的数据可以写在长期数据区。 |
-| **测试数据怎么造？手写 SQL 太麻烦。** | 封装 fixture 工厂函数：`CreateTestUser(WithRole("admin"))`。一次定义，所有用例复用。BeforeEach 自动调用，人手只写一次。 |
-| **Ginkgo 比 go test 慢多少？** | Suite 启动多 ~40ms 开销，对集成测试可忽略。内置 `ginkgo -p` 进程级并行，多包场景反而比串行 go test 快。 |
-| **我们是 gRPC/tRPC 不是 HTTP，能用吗？** | Ginkgo 是测试框架，不绑协议。你写的 client 是什么协议它就测什么——gRPC client 发起调用，Gomega 断言响应，完全通用。 |
+| 担忧 | 答案                                                                                                   |
+|------|------------------------------------------------------------------------------------------------------|
+| **数据库状态怎么管理？每次跑完数据不脏吗？** | 我们是 **seed + cleanup** 方案：每个用例定义自己的 seed 数据，跑完 cleanup 自动清理，互不污染。                     |
+| **测试数据怎么造？手写 SQL 太麻烦。** | 封装 fixture 工厂函数：`CreateTestUser(WithRole("admin"))`。一次定义，所有用例复用。BeforeEach 自动调用，人手只写一次。              |
+| **Ginkgo 比 go test 慢多少？** | Suite 启动多 ~40ms 开销，对集成测试可忽略。内置 `ginkgo -p` 进程级并行，多包场景反而比串行 go test 快。                                |
+| **我们是 gRPC/tRPC 不是 HTTP，能用吗？** | Ginkgo 是测试框架，不绑协议。你写的 client 是什么协议它就测什么——gRPC client 发起调用，Gomega 断言响应，完全通用。                          |
 | **Ginkgo 和现有 go test 能共存吗？** | 能，同一个包里混用，`go test ./...` 一条命令全跑。已有的 go test 不需要改，Ginkgo 只用在 API 集成测试等更适合的场景。纯函数单测继续用标准 go test，各取所长。 |
 
 > **一句话**：Ginkgo 不要求你推翻现有测试体系。它是在 go test 之上的一层 DSL，用在它擅长的地方就行。
