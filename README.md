@@ -327,7 +327,7 @@ go test ./specs/... -ginkgo.label-filter="p0"
 | 担忧 | 答案                                                                                                   |
 |------|------------------------------------------------------------------------------------------------------|
 | **数据库状态怎么管理？每次跑完数据不脏吗？** | 我们是 **seed + cleanup** 方案：每个用例定义自己的 seed 数据，跑完 cleanup 自动清理，互不污染。                     |
-| **测试数据怎么造？手写 SQL 太麻烦。** | 每个测试套件在 `seed.sql` 中定义该模块共用的测试数据，单个用例的特定数据在 `BeforeEach` 中按需插入、`AfterEach` 自动清理。配合 fixture 工厂函数（`CreateTestUser(WithRole("admin"))`），避免重复写 SQL。 |
+| **测试数据怎么造？手写 SQL 太麻烦。** | 每个测试套件在 `seed.sql` 中定义该模块共用的测试数据，写一次即可复用。单个用例的特定数据在 `BeforeEach` 中按需插入、`AfterEach` 自动清理。 |
 | **Ginkgo 比 go test 慢多少？** | Suite 启动多 ~40ms 开销，对集成测试可忽略。内置 `ginkgo -p` 进程级并行，多包场景反而比串行 go test 快。                                |
 | **我们是 gRPC/tRPC 不是 HTTP，能用吗？** | Ginkgo 是测试框架，不绑协议。你写的 client 是什么协议它就测什么——gRPC client 发起调用，Gomega 断言响应，完全通用。                          |
 | **Ginkgo 和现有 go test 能共存吗？** | 能，同一个包里混用，`go test ./...` 一条命令全跑。已有的 go test 不需要改，Ginkgo 只用在 API 集成测试等更适合的场景。纯函数单测继续用标准 go test，各取所长。 |
