@@ -8,8 +8,8 @@ type Account struct {
 	Balance float64
 }
 
-func NewAccount() *Account {
-	return &Account{Balance: 100}
+func NewAccount(initialBalance float64) *Account {
+	return &Account{Balance: initialBalance}
 }
 
 func (a *Account) Deposit(amount float64) {

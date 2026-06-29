@@ -14,8 +14,8 @@ var _ = Describe("Bank Account", func() {
 
 	// ② 钩子块 BeforeEach：每个 It 前自动执行
 	BeforeEach(func() {
-		// 初始账户 100
-		account = test1.NewAccount()
+		// 初始账户余额 100：在测试里显式声明，避免被工厂函数默认值隐藏
+		account = test1.NewAccount(100)
 	})
 
 	// ③ Context（when）嵌套表达业务条件
@@ -27,6 +27,7 @@ var _ = Describe("Bank Account", func() {
 	})
 
 	Context("取款", func() {
+		// 下面两条 It 各自拿到一个全新的 account（余额 100），BeforeEach 自动重置，用例之间互不干扰
 		It("取款成功余额减少", func() {
 			err := account.Withdraw(30)
 			Expect(err).NotTo(HaveOccurred())
