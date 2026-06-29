@@ -594,15 +594,15 @@ Diff：
 
 ### 5.3 并行回归验证（Sub-agent）
 
-改动涉及多个模块时，让 AI 自动拆解任务、并行验证：
+改动涉及多个模块时，让 AI 自动拆解任务、并行生成回归测试：
 
 ```bash
-# AI 分析 git diff → 找出受影响 API → 为每个端点派一个 agent 生成回归测试
-/code-review --level high
+# AI 分析 git diff → 找出受影响 API → 为每个端点派一个 sub-agent 生成回归测试
+/regress-diff
 ```
 
 **背后逻辑**：
-- 主 agent 分析改动范围，拆出 N 个受影响端点
+- 主 agent 分析 git diff，拆出 N 个受影响端点
 - 每个端点分配一个 sub-agent 并行生成回归测试
 - 全部跑完后汇总报告：哪些端点覆盖了、哪些遗漏
 
