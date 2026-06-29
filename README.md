@@ -9,35 +9,12 @@
 ## 📋 演讲大纲速览
 
 ```
-第一部分：Why — 为什么要测试 & 为何引入这个框架？（8 分钟）
-├── 1.1 为什么需要做自动化测试？
-├── 1.2 人搭框架，AI 生成用例
-└── 1.3 为什么选 Ginkgo 而不是其他？
-
-第二部分：What — Ginkgo 核心骨架 + 三件套（15 分钟）
-├── 2.1 核心骨架：四种块与嵌套执行顺序 ⭐
-├── 2.2 数据驱动：DescribeTable + Entry ⭐
-├── 2.3 断言：Gomega — 会说话的错误信息
-└── 2.4 标签机制：Label — 按需运行，不陪跑
-
-第三部分：How — 动手运行配套案例（15 分钟） 🔥
-└── test1~test5 五个配套案例
-
-第四部分：Production — 落地方案（12 分钟）
-├── 4.1 推荐分层架构
-├── 4.2 CI 集成
-├── 4.3 项目实战
-└── 4.4 常见踩坑：这样写就会翻车
-
-第五部分：进阶 — AI 驱动测试工作流
-├── 5.1 Prompt 模板：让 AI 写出更好的测试
-├── 5.2 Skill Command：一键生成测试
-├── 5.3 Sub-agent：并行回归验证
-├── 5.4 日常提交流程闭环
-├── 5.5 终极愿景：后端测试共用契约，全自动闭环
-└── 5.6 FAQ：后端同学最常问的 5 个问题
-
-第六部分：附录
+第一部分：Why          为什么要测试、为什么是 Ginkgo（8 分钟）
+第二部分：What         核心骨架 + DescribeTable + Gomega + Label（15 分钟）
+第三部分：How          test1~test5 五个配套案例（15 分钟）🔥
+第四部分：Production   分层架构 / CI / 项目实战 / 常见踩坑（12 分钟）
+第五部分：AI 工作流    Prompt 模板 / Skill / Sub-agent / 终极愿景 / FAQ（10 分钟）
+第六部分：附录         预习材料 / 链接 / 依赖
 ```
 
 ---
@@ -756,17 +733,7 @@ go get github.com/onsi/ginkgo/v2/ginkgo
 go get github.com/onsi/gomega
 ```
 
-### D. 配套案例索引
-
-| 目录 | 核心概念 | 文档章节 | 运行命令 |
-|------|---------|---------|---------|
-| [test1](./test1/) | 四类块骨架：Describe + Context + BeforeEach + It | §2.1 | `ginkgo -v ./test1/` |
-| [test2](./test2/) | DescribeTable 数据驱动 + Label 标签（含故意错误） | §2.2 / §2.4 | `ginkgo -v ./test2/` |
-| [test3](./test3/) | Context 嵌套 + 内层 BeforeEach + ContainElement | §2.1 嵌套 / §2.3 | `ginkgo -v ./test3/` |
-| [test4](./test4/) | Eventually 异步等待 | §2.4 附录 | `ginkgo -v ./test4/` |
-| [test5](./test5/) | AfterEach 资源清理（临时文件） | §2.1 钩子块 | `ginkgo -v ./test5/` |
-
-### E. 实用链接汇总
+### D. 实用链接汇总
 
 | 资源 | 链接 |
 |------|------|
