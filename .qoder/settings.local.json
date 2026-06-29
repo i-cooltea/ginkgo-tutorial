@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd /Users/mac/www/golang/ginkgo-tutorial && go test ./test1/...)",
+      "Bash(git add README.md && git commit -m \"$\\(cat <<'EOF'\ndocs: 合并终极愿景与 FAQ 为第五部分子节\n\n背景\n将原本独立的「第六部分 终极愿景」「第七部分 FAQ」收编为 5.5/5.6，\n顶层结构从 8 部分收敛到 6 部分，演讲与阅读时层级更清爽。\nEOF\n\\)\")"
+    ]
+  }
+}
