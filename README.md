@@ -24,19 +24,17 @@
 第四部分：Production — 落地方案（12 分钟）
 ├── 4.1 推荐分层架构
 ├── 4.2 CI 集成
-├── 4.3 AI Prompt 模板
-└── 4.4 项目实战
+└── 4.3 项目实战
 
-第五部分：进阶 — 用 Claude Code 加速
-├── 5.1 Skill Command：一键生成测试
-├── 5.2 Sub-agent：并行回归验证
-└── 5.3 日常提交流程闭环
+第五部分：进阶 — AI 驱动测试工作流
+├── 5.1 Prompt 模板：让 AI 写出更好的测试
+├── 5.2 Skill Command：一键生成测试
+├── 5.3 Sub-agent：并行回归验证
+├── 5.4 日常提交流程闭环
+├── 5.5 终极愿景：后端测试共用契约，全自动闭环
+└── 5.6 FAQ：后端同学最常问的 5 个问题
 
-第六部分：终极愿景 — 后端测试共用契约，全自动闭环
-
-第七部分：FAQ — 后端同学最常问的 5 个问题
-
-第八部分：附录
+第六部分：附录
 ```
 
 ---
@@ -432,56 +430,7 @@ test-report:
 	ginkgo -r --junit-report=report.xml --json-report=report.json ./specs/...
 ```
 
-### 4.3 让 AI 写出更好测试的 Prompt 模板
-
-**模板 1：新功能生成测试用例**
-
-```
-你是一个 Go 测试工程师。基于以下 proto 接口定义，用 Ginkgo +
-DescribeTable 为 <功能名> 生成测试套件。
-
-要求：
-1. 正向用例 ≥ 3 个，异常用例 ≥ 1 个
-2. 边界条件覆盖（空值、最大值、重复值）
-3. 每个 Entry 的名称用中文描述场景
-4. 参考下面的代码风格：
-
-<粘贴一个已有 DescribeTable 示例>
-
-接口定义：
-<粘贴 proto 或 handler 代码>
-```
-
-**模板 2：补充遗漏的测试用例**
-
-```
-分析以下 handler 的实现代码，找出未被下面已有测试覆盖的分支和边界条件。
-
-已有测试：
-<粘贴已有 DescribeTable 代码>
-
-实现代码：
-<粘贴 handler 代码>
-
-输出格式：
-- 每个未覆盖的分支，用一个新的 Entry(...) 补充
-- 标注覆盖的是什么场景
-```
-
-**模板 3：为改动生成回归测试**
-
-```
-基于以下 git diff，找出受影响的 API 端点。
-为每个受影响的功能点，生成一个 Ginkgo Context("xxx") 回归测试块，
-用 Label("regression") 标记。
-
-Diff：
-<粘贴 git diff 输出>
-```
-
-> 以上模板也收录在 [`ai/prompts/`](./ai/prompts/) 目录下，可直接复制使用。
-
-### 4.4 项目实战：user_server 试点数据
+### 4.3 项目实战：user_server 试点数据
 
 > 🎯 **试点模块**：`user_server/test/specs/` 下的 `channel`（渠道管理）+ `suggestion`（意见反馈）两个模块。从 0 到 1 完成 API 集成测试覆盖。
 
@@ -570,30 +519,80 @@ var _ = AfterSuite(func() {
 1. **测试数据双层 seed**：全局共享数据放 `data/global/`，模块专属数据放 `specs/<module>/seed.sql`。BeforeSuite 跑两次，cleanup 反向执行，模块之间互不污染。
 2. **统一响应断言**：自定义 `BeSuccess` / `HaveCode` / `HaveHTTPCode` 三个 matcher，把 100+ 处响应断言压成一行 `Expect(resp).To(BeSuccess())`。
 3. **Label 双标签法**：每条 Describe 同时打 `Label("channel", "channel_create")` —— 一个跑整个模块，一个跑单个端点，定位回归问题效率更高。
-4. **AI 生成 + 编译兜底**：handler 改动后，把 git diff 喂给 AI，按 §4.3 模板生成 Entry 补丁；编译器和现有用例做双重校验，AI 幻觉无处遁形。
-
-> 💡 **分享建议**：上面这些数据可以现场拉一遍 `ls test/specs/channel/ | wc -l` 演示真实代码量，比 PPT 上的"约 126 条"更有冲击力。
+4. **AI 生成 + 编译兜底**：handler 改动后，把 git diff 喂给 AI，按 §5.1 模板生成 Entry 补丁；编译器和现有用例做双重校验，AI 幻觉无处遁形。
 
 ---
 
-## 第五部分：进阶 — 用 Claude Code 加速测试工作流
+## 第五部分：进阶 — AI 驱动测试工作流
 
-> 以下特性依赖 Claude Code 环境，非必需。如果你的团队已在用 Claude Code，这些技巧能进一步消除"写测试"这个动作本身。
+> 上一部分把架构和试点跑通了。这一部分把"写测试"这件事本身做掉——先用 Prompt 模板让 AI 写出能用的初稿，再用 Claude Code 的 Skill / Sub-agent 把它做成"敲一条命令就完成"的工作流。
 
-### 5.1 一键生成测试（Skill Command）
+### 5.1 Prompt 模板：让 AI 写出更好的测试
 
-把 Prompt 模板注册为自定义 Skill，以后在终端敲一行命令就能生成测试：
+> AI 写测试的质量取决于你喂什么。给一份业务清单 + 一份接口实现，AI 就能稳定产出可编译的 `DescribeTable`；只丢一句"帮我写测试"，得到的就是占位符。
 
-```bash
-# 在 .claude/skills/ 下注册 gen-test 技能（参考 ai/skills/gen-test.md），内部引用 §4.3 的模板
-/gen-test 为用户注册接口生成 DescribeTable 测试，覆盖空值、重复、边界
+**模板 1：新功能生成测试用例**（最常用）
+
+```
+你是一个 Go 测试工程师。基于以下两份资料，用 Ginkgo + DescribeTable
+为 <功能名> 生成测试套件，落点写到 test/specs/<module>/<action>_test.go。
+
+【输入 1：测试用例清单】     // 远程 URL / 本地文件 / 直接粘贴均可
+<场景名 → 入参 → 预期 HTTP 状态码 → 预期业务 code/msg>
+
+【输入 2：接口 logic 文件】  // 本地路径，例如 internal/logic/<module>/<action>_logic.go
+<粘贴 logic 代码或文件路径>
+
+【参考代码风格】
+<粘贴同目录下一个已有 _test.go 片段>
+
+要求：
+1. 正向用例 ≥ 3 个，异常用例 ≥ 1 个；边界值（空值、最大值、重复值、越权）必须覆盖
+2. 每个 Entry 用中文场景名，与清单一一对应
+3. HTTP 调用统一走 test/pkg/client；断言优先用 test/pkg/matcher 里的业务匹配器
+4. 校对清单字段与 logic 字段一致；不一致先列差异让我确认，不要凭空编字段
 ```
 
-**效果**：不用粘贴 Prompt、不用切换窗口。AI 自动读取你的接口定义，按模板生成 Entry，跑一遍编译验证，完成后可直接 `/commit` 提交。
+**模板 2：补充遗漏的测试用例**
+
+```
+分析以下 handler 的实现代码，找出未被下面已有测试覆盖的分支和边界条件。
+
+已有测试：
+<粘贴已有 DescribeTable 代码>
+
+实现代码：
+<粘贴 handler 代码>
+
+输出：每个未覆盖的分支补一个新的 Entry(...)，并在注释里写明覆盖了什么场景。
+```
+
+**模板 3：为改动生成回归测试**
+
+```
+基于以下 git diff，找出受影响的 API 端点。
+为每个受影响的功能点，生成一个 Ginkgo Context("xxx") 回归测试块，用 Label("regression") 标记。
+
+Diff：
+<粘贴 git diff 输出>
+```
+
+> 三份模板也收录在 [`ai/prompts/`](./ai/prompts/) 下，可直接复制。模板 1 的双输入设计与下面 5.2 的 `/gen-test` Skill 完全对齐——Skill 就是把这套模板封装成一行命令。
+
+### 5.2 一键生成测试（Skill Command）
+
+把上面的模板注册为自定义 Skill，以后在终端敲一行命令就能生成测试：
+
+```bash
+# 在 .claude/skills/ 下注册 gen-test 技能（完整定义见 ai/skills/gen-test.md），内部引用 §5.1 模板 1
+/gen-test 用例清单：<URL 或本地路径>  logic 文件：<路径>  帮我生成上述接口的测试用例
+```
+
+**效果**：不用粘贴 Prompt、不用切换窗口。Skill 自动拉清单、读 logic、按 `test/specs/<module>/` 落点生成 Entry，跑一遍 `go vet` + `ginkgo build` 验证，完成后可直接 `/commit` 提交。
 
 **适合场景**：新接口写完 handler 后，顺手敲一条命令生成测试套件。
 
-### 5.2 并行回归验证（Sub-agent）
+### 5.3 并行回归验证（Sub-agent）
 
 改动涉及多个模块时，让 AI 自动拆解任务、并行验证：
 
@@ -611,7 +610,7 @@ var _ = AfterSuite(func() {
 
 **适合场景**：重构核心逻辑后，快速验证影响面。
 
-### 5.3 日常提交流程闭环
+### 5.4 日常提交流程闭环
 
 ```bash
 # 一条命令走完全部流程
@@ -621,11 +620,11 @@ var _ = AfterSuite(func() {
 4. /commit                          # 自动生成 commit message 并提交
 ```
 
-> **核心理念**：写测试不应该是一个需要单独安排的任务。它应该是"改完代码 → 敲一条命令 → 测试就生成了"的自然环节。Skill 和 Sub-agent 消除了最后那点摩擦。
+> **核心理念**：写测试不应该是一个需要单独安排的任务。它应该是"改完代码 → 敲一条命令 → 测试就生成了"的自然环节。Prompt 模板、Skill、Sub-agent 消除了最后那点摩擦。
 
 ---
 
-## 第六部分：终极愿景 — 解放双手，让测试成为自动化闭环
+### 5.5 终极愿景：解放双手，让测试成为自动化闭环
 
 > 工具有了，流程有了，最后留一帧画面给未来。
 
@@ -644,9 +643,9 @@ var _ = AfterSuite(func() {
 
 ---
 
-## 第七部分：FAQ — 后端同学最常问的 5 个问题
+### 5.6 FAQ：后端同学最常问的 5 个问题
 
-> 愿景说完了，回到落地。下面这几个高频疑问，先把答案放在这里，散场后照着抄就行。
+> 散场前再补一组高频疑问，照着抄就行。
 
 | 担忧 | 答案                                                                                                   |
 |------|------------------------------------------------------------------------------------------------------|
@@ -658,7 +657,9 @@ var _ = AfterSuite(func() {
 
 > **一句话**：Ginkgo 不要求你推翻现有测试体系。它是在 go test 之上的一层 DSL，用在它擅长的地方就行。
 
-## 第八部分：附录
+---
+
+## 第六部分：附录
 
 ### A. 预习材料（分享前 5 分钟可看完）
 
@@ -670,11 +671,9 @@ var _ = AfterSuite(func() {
 | 资料 | 形式 |
 |------|------|
 | 快速入门指南 | [QUICK_START.md](./QUICK_START.md) |
-| 改造后的示例 repo | `ginkgo-tutorial/example/` |
-| AI Prompt 模板 | 本文档 4.3 节 · [`ai/prompts/`](./ai/prompts/) |
+| AI Prompt 模板 | 本文档 5.1 节 · [`ai/prompts/`](./ai/prompts/) |
 | Claude Code Skill 定义 | [`ai/skills/gen-test.md`](./ai/skills/gen-test.md) |
 | 配套案例源码 | [test1](./test1/) ~ [test5](./test5/) |
-| Gomega 匹配器速查表 | 本文档 2.3 节 |
 
 ### C. 依赖安装
 
