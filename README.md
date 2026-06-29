@@ -24,7 +24,8 @@
 第四部分：Production — 落地方案（12 分钟）
 ├── 4.1 推荐分层架构
 ├── 4.2 CI 集成
-└── 4.3 项目实战
+├── 4.3 项目实战
+└── 4.4 常见踩坑：这样写就会翻车
 
 第五部分：进阶 — AI 驱动测试工作流
 ├── 5.1 Prompt 模板：让 AI 写出更好的测试
@@ -520,6 +521,77 @@ var _ = AfterSuite(func() {
 2. **统一响应断言**：自定义 `BeSuccess` / `HaveCode` / `HaveHTTPCode` 三个 matcher，把 100+ 处响应断言压成一行 `Expect(resp).To(BeSuccess())`。
 3. **Label 双标签法**：每条 Describe 同时打 `Label("channel", "channel_create")` —— 一个跑整个模块，一个跑单个端点，定位回归问题效率更高。
 4. **AI 生成 + 编译兜底**：handler 改动后，把 git diff 喂给 AI，按 §5.1 模板生成 Entry 补丁；编译器和现有用例做双重校验，AI 幻觉无处遁形。
+
+### 4.4 常见踩坑：这样写就会翻车
+
+> 全文都在讲"怎么做对"，但避坑往往比学新姿势更值钱。下面 4 个反例都是真实场景里栽过的跟头。
+
+**坑 1：变量在 Describe 顶层赋值，用例之间串数据**
+
+```go
+// ❌ 反例：account 只被赋值一次，第二个 It 看到的是上一次留下的状态
+var _ = Describe("Account", func() {
+    account := NewAccount(100)   // 注意是 := 不是 BeforeEach
+    It("存款", func() { account.Deposit(50) })          // Balance = 150
+    It("初始余额", func() {                              //
+        Expect(account.Balance).To(Equal(100.0))        // 💥 实际是 150
+    })
+})
+
+// ✅ 正例：声明在 Describe 内，BeforeEach 每次重置
+var _ = Describe("Account", func() {
+    var account *Account
+    BeforeEach(func() { account = NewAccount(100) })
+    It("存款", func() { account.Deposit(50) })
+    It("初始余额", func() { Expect(account.Balance).To(Equal(100.0)) })
+})
+```
+
+> **教训**：Ginkgo 的 `Describe` 函数体在 *启动阶段* 跑一次，不是每条 It 都跑。共享状态必须放进 `BeforeEach`。
+
+**坑 2：并行（`ginkgo -p`）下多个 worker 抢同一张表**
+
+多个 worker 同时连一个 MySQL，`BeforeSuite` 各跑各的 seed，主键冲突 / 数据被互相覆盖。
+
+```go
+// ✅ 正例：用 GinkgoParallelProcess() 给每个 worker 分一个独立 schema
+suffix := GinkgoParallelProcess()                 // 1, 2, 3, ...
+dsn := fmt.Sprintf("...?database=test_%d", suffix)
+```
+
+> **教训**：集成测试默认想并行，必须从一开始就把"每个进程一份数据"作为前提，不要等 CI 抢库报红再补。
+
+**坑 3：`Entry` 参数顺序与 table 函数形参错位**
+
+```go
+// ❌ 反例：函数形参是 (a, b, expected)，但 Entry 写成 (expected, a, b)
+DescribeTable("Add",
+    func(a, b, expected int) { Expect(Add(a, b)).To(Equal(expected)) },
+    Entry("正数", 5, 2, 3),   // 期望 5，结果 a=5 b=2 Add=7，但 expected=3 → 红
+)
+```
+
+> **教训**：`Entry` 不是 map，是位置参数。新增字段时要么所有 Entry 一起改，要么用 struct 当唯一参数避免错位。
+
+**坑 4：`AfterEach` 写成 `defer`**
+
+```go
+// ❌ 反例：It 内部用 defer 清理资源
+It("写临时文件", func() {
+    f, _ := os.CreateTemp("", "x")
+    defer os.Remove(f.Name())     // ⚠️ 用例失败时 defer 不会跑？其实会，但...
+    Fail("故意失败")               // ...用例失败 Fail 是 panic，defer 跑但日志混乱
+})
+
+// ✅ 正例：用 AfterEach 或 DeferCleanup
+It("写临时文件", func() {
+    f, _ := os.CreateTemp("", "x")
+    DeferCleanup(os.Remove, f.Name())   // Ginkgo 框架托管，失败/超时都会跑
+    Fail("故意失败")
+})
+```
+
+> **教训**：清理逻辑交给 Ginkgo（`AfterEach` / `DeferCleanup`），不要用 `defer`——框架能保证即使 panic、超时、并行 worker 崩了也能跑清理。
 
 ---
 
