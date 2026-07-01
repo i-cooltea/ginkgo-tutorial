@@ -447,7 +447,6 @@ test-report:
 | 覆盖 API 端点 | **21 个** HTTP 端点 |
 | Ginkgo 测试块 | **63 个** `It` / `DescribeTable` |
 | 测试用例总数 | **约 126 条**（含 Entry 展开） |
-| 代码量 | ~1186 行 Go 代码（含 suite/seed/cleanup） |
 | AI 辅助生成占比 | 80%+ 用例由 AI 根据 handler + proto 生成初稿 |
 | 单模块跑完耗时 | < 30 秒（含 BeforeSuite seed + AfterSuite cleanup） |
 
@@ -704,7 +703,7 @@ Diff：
 
 > 工具有了，流程有了，最后留一帧画面给未来。
 
-![终极愿景](./images/ultimate-vision.jpg)
+![终极愿景](./images/ultimate-vision.png)
 
 **四个目标，逐个落地：**
 
